@@ -5464,7 +5464,7 @@ fn swipe_to_reply(
     // once the list moves stay put. An owner that is no longer drawn (scrolled
     // away, chat left) lets go after a pause.
     let now = ui.input(|input| input.time);
-    let owner_key = egui::Id::new("message-swipe-owner");
+    let owner_key = egui::Id::unique("message-swipe-owner");
     let owner: Option<(egui::Id, f64)> = ui.ctx().data(|data| data.get_temp(owner_key));
     let owner = owner.filter(|(_, seen)| now - seen <= SWIPE_QUIET * 2.0);
     let mine = owner.is_some_and(|(owner, _)| owner == key);
@@ -13995,7 +13995,7 @@ END:VCARD"
                     offsets.push(swipe_to_reply(
                         ui,
                         view,
-                        egui::Id::new(row),
+                        egui::Id::unique(row),
                         *over,
                         &item,
                         actions,
@@ -14013,6 +14013,7 @@ END:VCARD"
             delta: vec2(x, 0.0),
             phase: egui::TouchPhase::Move,
             modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         }
     }
 

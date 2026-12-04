@@ -13847,7 +13847,7 @@ mod tests {
         app.focus_composer = true;
         render(&mut app, &ctx);
         render(&mut app, &ctx);
-        let composer = egui::Id::new("composer-text");
+        let composer = egui::Id::unique("composer-text");
         assert!(ctx.memory(|memory| memory.has_focus(composer)));
         let viewport = app
             .selection_view
@@ -24040,7 +24040,7 @@ mod tests {
         let ctx = egui::Context::default();
         app.attach(&ctx);
         render(&mut app, &ctx);
-        ctx.memory_mut(|memory| memory.request_focus(egui::Id::new("composer-text")));
+        ctx.memory_mut(|memory| memory.request_focus(egui::Id::unique("composer-text")));
         frame_sized(&mut app, &ctx, 780.0, Vec::new());
         let shapes = frame_sized(&mut app, &ctx, 780.0, Vec::new());
         let outline = ring(&ctx).expect("the focused composer is outlined");
