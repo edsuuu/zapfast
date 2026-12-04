@@ -3658,6 +3658,8 @@ pub enum Action {
     },
     /// Mutes or unmutes video playback.
     ToggleVideoSound,
+    /// Sets video playback's sound from 0 (muted) to 1.
+    SetVideoVolume(f32),
     /// Plays videos at the next of 1x, 1.5x and 2x.
     CycleVideoSpeed,
     /// Plays a downloaded video, or a motion photo's clip (`message` is then

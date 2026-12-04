@@ -12135,6 +12135,91 @@ pub(crate) struct VideoControls<'a> {
     pub expanded: bool,
 }
 
+/// The sound's level, shown above the sound button while the pointer is on
+/// either: a drag or a click sets it, and a click on the button mutes.
+fn volume_slider(
+    ui: &mut egui::Ui,
+    controls: &VideoControls<'_>,
+    id: egui::Id,
+    video: Rect,
+    sound: &egui::Response,
+    actions: &mut Vec<Action>,
+) {
+    let slider_id = id.with("volume");
+    let bottom = sound.rect.top();
+    let top = (bottom - 84.0).max(video.top() + 4.0);
+    if bottom - top < 36.0 {
+        let tooltip = if controls.player.muted() {
+            crate::i18n::gettext(controls.locale, "Unmute")
+        } else {
+            crate::i18n::gettext(controls.locale, "Mute")
+        };
+        sound.clone().on_hover_text(tooltip.as_ref());
+        return;
+    }
+    let panel = Rect::from_min_max(
+        pos2(sound.rect.center().x - 13.0, top),
+        pos2(sound.rect.center().x + 13.0, bottom + 2.0),
+    );
+    let pointer_inside = ui
+        .ctx()
+        .pointer_hover_pos()
+        .is_some_and(|pointer| panel.contains(pointer));
+    let dragging = ui.ctx().is_being_dragged(slider_id);
+    if !(sound.hovered() || pointer_inside || dragging) {
+        return;
+    }
+    ui.painter().rect_filled(
+        Rect::from_min_max(panel.min, pos2(panel.right(), bottom)),
+        13.0,
+        Color32::from_black_alpha(170),
+    );
+    let track = Rect::from_min_max(
+        pos2(panel.center().x - 2.0, panel.top() + 12.0),
+        pos2(panel.center().x + 2.0, bottom - 12.0),
+    );
+    let response = ui
+        .interact(
+            Rect::from_min_max(panel.min, pos2(panel.right(), bottom)),
+            slider_id,
+            Sense::click_and_drag(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let level = if controls.player.muted() {
+        0.0
+    } else {
+        controls.player.volume()
+    };
+    let pointed = response
+        .interact_pointer_pos()
+        .map(|pointer| ((track.bottom() - pointer.y) / track.height()).clamp(0.0, 1.0));
+    let shown = match pointed {
+        Some(pointed) if response.dragged() || response.clicked() => pointed,
+        _ => level,
+    };
+    ui.painter()
+        .rect_filled(track, 2.0, Color32::from_white_alpha(90));
+    let knob = pos2(track.center().x, track.bottom() - shown * track.height());
+    ui.painter().rect_filled(
+        Rect::from_min_max(pos2(track.left(), knob.y), track.max),
+        2.0,
+        controls.accent,
+    );
+    ui.painter().circle_filled(knob, 5.0, controls.accent);
+    if let Some(pointed) = pointed
+        && (response.dragged() || response.clicked())
+        && (pointed - level).abs() > f32::EPSILON
+    {
+        actions.push(Action::SetVideoVolume(pointed));
+    }
+    let label = crate::i18n::gettext(controls.locale, "Volume");
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::labeled(egui::Role::Slider, true, label.as_ref());
+        info.value = Some(f64::from(shown));
+        info
+    });
+}
+
 /// Play/pause, the time, a seek bar, a sound switch, and the switch between
 /// the message and the whole window, along the bottom of a playing video.
 pub(crate) fn video_controls(
@@ -12227,19 +12312,13 @@ pub(crate) fn video_controls(
         16.0,
         Color32::WHITE,
     );
-    let tooltip = if muted {
-        crate::i18n::gettext(controls.locale, "Unmute")
-    } else {
-        crate::i18n::gettext(controls.locale, "Mute")
-    };
-    if ui
+    let sound_response = ui
         .interact(sound, id.with("sound"), Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(tooltip.as_ref())
-        .clicked()
-    {
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    if sound_response.clicked() {
         actions.push(Action::ToggleVideoSound);
     }
+    volume_slider(ui, controls, id, rect, &sound_response, actions);
     // The playback speed, cycled by a click as the voice message chip is.
     let speed_label = crate::audio::speed_label(controls.player.speed());
     let speed_galley = ui.painter().layout_no_wrap(
@@ -12279,11 +12358,29 @@ pub(crate) fn video_controls(
         Color32::WHITE,
     );
     let text = pos2(toggle.right() + 4.0, bar.center().y - galley.size().y / 2.0);
+    // A narrow video shows only the position, or no time at all, rather
+    // than running the time into the speed chip.
+    let room = speed.left() - 6.0 - text.x;
+    let galley = if galley.size().x <= room {
+        Some(galley)
+    } else {
+        let position = ui.painter().layout_no_wrap(
+            crate::util::duration(status.position.as_secs() as u32),
+            theme::tabular(fastframe_fonts::Weight::Medium, 11.5),
+            Color32::WHITE,
+        );
+        (position.size().x <= room).then_some(position)
+    };
+    let time_end = galley
+        .as_ref()
+        .map_or(toggle.right(), |galley| text.x + galley.size().x);
     let track = Rect::from_min_max(
-        pos2(text.x + galley.size().x + 10.0, bar.center().y - 8.0),
+        pos2(time_end + 10.0, bar.center().y - 8.0),
         pos2(speed.left() - 6.0, bar.center().y + 8.0),
     );
-    ui.painter().galley(text, galley, Color32::WHITE);
+    if let Some(galley) = galley {
+        ui.painter().galley(text, galley, Color32::WHITE);
+    }
     if track.width() < 12.0 {
         return;
     }
