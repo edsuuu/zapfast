@@ -37,8 +37,8 @@
     <control>keyboard</control>
   </supports>
   <releases>
-    <release version="0.25.0" date="2026-12-04">
-      <url>https://github.com/edsuuu/zapfast/releases/tag/v0.25.0</url>
+    <release version="0.26.0" date="2026-12-04">
+      <url>https://github.com/edsuuu/zapfast/releases/tag/v0.26.0</url>
     </release>
     <release version="0.24.0" date="2026-11-27">
       <url>https://github.com/edsuuu/zapfast/releases/tag/v0.24.0</url>

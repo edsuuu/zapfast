@@ -3,7 +3,9 @@
 
 `pop.wav` is a short two-note bubble pop for new messages, in the style of
 WhatsApp's own tone; `pop-mention.wav` adds a third, higher note for mentions
-and replies. Both are drawn from sine waves here, sample by sample, so they
+and replies. `incoming.wav` is a single soft, low pop for a message arriving in
+the open chat, and `outgoing.wav` a quick rising pop for a message sent, as
+WhatsApp plays a quieter tone for each of those. Both are drawn from sine waves here, sample by sample, so they
 belong to this repository (MIT) and copy nothing. Standard library only.
 
     python3 scripts/generate-pop-sounds.py
@@ -24,7 +26,7 @@ def note(start, start_hz, end_hz, sweep, tau, level, harmonic=0.18):
     return (start, start_hz, end_hz, sweep, tau, level, harmonic)
 
 
-def render(notes, length):
+def render(notes, length, peak_db=-3):
     samples = [0.0] * int(RATE * length)
     for start, start_hz, end_hz, sweep, tau, level, harmonic in notes:
         phase = 0.0
@@ -41,12 +43,12 @@ def render(notes, length):
                 break
             tone = math.sin(phase) + harmonic * math.sin(2 * phase)
             samples[index] += level * envelope * tone
-    # A short fade at the very end, then -3 dBFS at the peak.
+    # A short fade at the very end, then `peak_db` dBFS at the peak.
     fade = int(0.01 * RATE)
     for index in range(fade):
         samples[-1 - index] *= index / fade
     peak = max(abs(sample) for sample in samples) or 1.0
-    gain = 10 ** (-3 / 20) / peak
+    gain = 10 ** (peak_db / 20) / peak
     return [sample * gain for sample in samples]
 
 
@@ -70,7 +72,18 @@ MESSAGE = [
 MENTION = MESSAGE + [
     note(0.170, 1400, 1580, 0.020, 0.090, 0.6),
 ]
+# One round, low bubble: softer and shorter than a notification, so a
+# message in the chat on screen never sounds like one from elsewhere.
+INCOMING = [
+    note(0.000, 300, 560, 0.040, 0.050, 1.0, harmonic=0.08),
+]
+# A quick upward flick, higher than everything else: the message has left.
+OUTGOING = [
+    note(0.000, 700, 1700, 0.045, 0.030, 1.0, harmonic=0.05),
+]
 
 if __name__ == '__main__':
     write('pop.wav', render(MESSAGE, 0.42))
     write('pop-mention.wav', render(MENTION, 0.55))
+    write('incoming.wav', render(INCOMING, 0.22, peak_db=-8))
+    write('outgoing.wav', render(OUTGOING, 0.16, peak_db=-9))

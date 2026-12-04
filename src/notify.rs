@@ -380,6 +380,8 @@ impl Notifications {
 /// ZapFast's pops (`scripts/generate-pop-sounds.py`, MIT).
 const POP: &[u8] = include_bytes!("../assets/sounds/pop.wav");
 const POP_MENTION: &[u8] = include_bytes!("../assets/sounds/pop-mention.wav");
+const INCOMING: &[u8] = include_bytes!("../assets/sounds/incoming.wav");
+const OUTGOING: &[u8] = include_bytes!("../assets/sounds/outgoing.wav");
 /// Pidgin's message and alert sounds (GPL-2.0, see `assets/sounds/README.md`).
 const RECEIVE: &[u8] = include_bytes!("../assets/sounds/receive.wav");
 const ALERT: &[u8] = include_bytes!("../assets/sounds/alert.wav");
@@ -423,6 +425,8 @@ pub fn play_sound(sound: NotificationSound) {
         NotificationSound::PopMention => {
             Box::new(|| Ok(Box::new(std::io::Cursor::new(POP_MENTION))))
         }
+        NotificationSound::Incoming => Box::new(|| Ok(Box::new(std::io::Cursor::new(INCOMING)))),
+        NotificationSound::Outgoing => Box::new(|| Ok(Box::new(std::io::Cursor::new(OUTGOING)))),
         NotificationSound::Receive => Box::new(|| Ok(Box::new(std::io::Cursor::new(RECEIVE)))),
         NotificationSound::Alert => Box::new(|| Ok(Box::new(std::io::Cursor::new(ALERT)))),
         NotificationSound::Custom(path) => Box::new(move || {

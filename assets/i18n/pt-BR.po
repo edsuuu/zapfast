@@ -4487,3 +4487,27 @@ msgstr "não conectado"
 #: src/ui/conversation.rs
 msgid "Download all"
 msgstr "Baixar todos"
+
+#: src/ui/settings.rs
+msgid "Sound in the open chat"
+msgstr "Som na conversa aberta"
+
+#: src/ui/settings.rs
+msgid "When a message arrives in the chat on screen, which shows no notification."
+msgstr "Quando chega uma mensagem na conversa que está na tela, que não mostra notificação."
+
+#: src/ui/settings.rs
+msgid "Sent message sound"
+msgstr "Som de mensagem enviada"
+
+#: src/ui/settings.rs
+msgid "When you send a message from here."
+msgstr "Quando você envia uma mensagem daqui."
+
+#: src/ui/settings.rs
+msgid "Soft pop (open chat)"
+msgstr "Pop suave (conversa aberta)"
+
+#: src/ui/settings.rs
+msgid "Send pop"
+msgstr "Pop de envio"

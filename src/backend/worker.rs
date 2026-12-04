@@ -8355,7 +8355,7 @@ impl Worker {
                 }
                 self.emit(self.me_event());
             }
-            Command::PickNotificationSound { mention } => {
+            Command::PickNotificationSound { slot } => {
                 let events = self.events.clone();
                 let waker = self.waker.clone();
                 tokio::task::spawn_blocking(move || {
@@ -8364,7 +8364,7 @@ impl Worker {
                         .add_filter("Audio", &["wav", "mp3", "ogg", "oga"])
                         .pick_file()
                     {
-                        let _ = events.send(Event::NotificationSoundPicked { mention, path });
+                        let _ = events.send(Event::NotificationSoundPicked { slot, path });
                         waker.wake();
                     }
                 });
@@ -28675,9 +28675,10 @@ mod missing_attachment_tests {
         worker.privacy_ready = true;
         let cache = worker.dirs.media_cache_dir();
         std::fs::create_dir_all(&cache).unwrap();
-        let copy = cache.join("moved.jpg");
+        // Cached names carry the message id, and only such a copy is taken.
+        let copy = cache.join("file-moved.jpg");
         std::fs::write(&copy, b"jpeg").unwrap();
-        let gone = cache.join("old").join("moved.jpg");
+        let gone = cache.join("old").join("file-moved.jpg");
         let row = stored(&worker, &gone);
         worker.attachment_missing(&row.chat, &row.id, None, &gone);
         assert_eq!(path_of(&worker, &row), Some(copy));

@@ -4151,3 +4151,27 @@ msgstr ""
 #: src/ui/conversation.rs
 msgid "Download all"
 msgstr ""
+
+#: src/ui/settings.rs
+msgid "Sound in the open chat"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "When a message arrives in the chat on screen, which shows no notification."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Sent message sound"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "When you send a message from here."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Soft pop (open chat)"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Send pop"
+msgstr ""

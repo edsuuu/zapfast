@@ -3635,15 +3635,14 @@ pub enum Action {
     SetStartWithSystem(bool),
     /// Adds ZapFast's MCP server to Claude Code (see [`crate::claude_code`]).
     InstallInClaudeCode,
-    /// Sets the sound for mentions and replies to us (`true`) or for
-    /// other new messages.
+    /// Sets one of ZapFast's sounds.
     SetNotificationSound {
-        mention: bool,
+        slot: crate::settings::SoundSlot,
         sound: crate::settings::NotificationSound,
     },
-    /// Asks for an audio file to use as a notification sound.
+    /// Asks for an audio file to use as one of ZapFast's sounds.
     PickNotificationSound {
-        mention: bool,
+        slot: crate::settings::SoundSlot,
     },
     /// Sets a chat's own notification sound; `None` follows Settings.
     SetChatSound {

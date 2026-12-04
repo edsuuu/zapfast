@@ -1818,7 +1818,7 @@ mod tests {
             frame(&mut app, &mut tour, &ctx, Vec::new());
         }
         click(&mut app, &mut tour, &ctx, "Dark");
-        let menu_pos = tour.labels["Nord"];
+        let menu_pos = tour.labels["Follow system"];
         for name in [
             "Follow system",
             "Light",
@@ -1879,6 +1879,39 @@ mod tests {
                 ],
             );
         }
+        // The WhatsApp and Messages choices push Nord below the fold: scroll
+        // the open menu until a choice shows, down first, then up.
+        let reveal = |app: &mut App, tour: &mut Tour, name: &str| {
+            for delta in [-30.0, 30.0] {
+                // One step more once it shows, so a choice at the edge is
+                // whole rather than clipped.
+                let mut extra = 2;
+                for _ in 0..22 {
+                    if tour.labels.contains_key(name) {
+                        extra -= 1;
+                        if extra == 0 {
+                            return;
+                        }
+                    }
+                    frame(
+                        app,
+                        tour,
+                        &ctx,
+                        vec![
+                            Event::PointerMoved(menu_pos),
+                            Event::MouseWheel {
+                                unit: egui::MouseWheelUnit::Point,
+                                delta: vec2(0.0, delta),
+                                modifiers: Modifiers::NONE,
+                                phase: egui::TouchPhase::Move,
+                                source: egui::MouseWheelSource::Unknown,
+                            },
+                        ],
+                    );
+                }
+            }
+        };
+        reveal(&mut app, &mut tour, "Nord");
         click(&mut app, &mut tour, &ctx, "Nord");
         assert_eq!(app.settings.custom_theme.as_deref(), Some("Nord.json"));
         assert_eq!(
@@ -1886,6 +1919,7 @@ mod tests {
             egui::Color32::from_rgb(0x2e, 0x34, 0x40)
         );
         click(&mut app, &mut tour, &ctx, "Nord");
+        reveal(&mut app, &mut tour, "Follow system");
         click(&mut app, &mut tour, &ctx, "Follow system");
         assert!(app.settings.custom_theme.is_none());
         assert_eq!(app.settings.theme, ThemeChoice::System);

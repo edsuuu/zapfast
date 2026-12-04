@@ -2785,8 +2785,41 @@ impl App {
         self.notifications.reset_throttle(&account, chat);
     }
 
-    /// Sends a desktop notification for an unseen incoming message.
+    /// Whether the chat is on screen in a focused window, where a message
+    /// that arrives needs no notification.
+    fn reading_chat(&self, chat_id: &str) -> bool {
+        !self.events_hidden
+            && !self.window_hidden
+            && self.window_focused
+            && self.chat_view()
+            && self.open_chat.as_deref() == Some(chat_id)
+    }
+
+    /// Plays one of ZapFast's interface sounds, as the chat on screen and
+    /// sending do. Tests stay silent.
+    fn play_ui_sound(&self, sound: crate::settings::NotificationSound) {
+        if !cfg!(test) {
+            crate::notify::play_sound(sound);
+        }
+    }
+
+    /// The sound for a message sent from here.
+    fn sent_sound(&self) {
+        self.play_ui_sound(self.settings.outgoing_sound.clone());
+    }
+
+    /// Sends a desktop notification for an unseen incoming message, or
+    /// plays the open chat's sound for one that arrives on screen.
     fn maybe_notify(&mut self, chat_id: &str, message: &Message) {
+        if self.reading_chat(chat_id) {
+            let now = crate::util::now();
+            if self.chat(chat_id).is_some_and(|chat| {
+                !chat.muted(now) && !chat.locked && now - message.timestamp <= 60
+            }) {
+                self.play_ui_sound(self.settings.incoming_sound.clone());
+            }
+            return;
+        }
         if !self.account().settings.notifications || self.power.conditions().display_off {
             return;
         }
@@ -2795,14 +2828,6 @@ impl App {
         };
         let now = crate::util::now();
         if !notification_eligible(chat, now, message.timestamp) {
-            return;
-        }
-        let reading = !self.events_hidden
-            && !self.window_hidden
-            && self.window_focused
-            && self.chat_view()
-            && self.open_chat.as_deref() == Some(chat_id);
-        if reading {
             return;
         }
         // A limited chat notifies once, then waits; opening it ends the wait.
@@ -5005,13 +5030,13 @@ impl App {
                 let message = crate::i18n::gettext(self.locale, "Could not use this image");
                 self.toast_error(format!("{message}: {error}"));
             }
-            Event::NotificationSoundPicked { mention, path } => {
+            Event::NotificationSoundPicked { slot, path } => {
                 if live {
                     crate::notify::play_sound(crate::settings::NotificationSound::Custom(
                         path.clone(),
                     ));
                     self.actions.push(Action::SetNotificationSound {
-                        mention,
+                        slot,
                         sound: crate::settings::NotificationSound::Custom(path),
                     });
                 }
@@ -7099,6 +7124,7 @@ impl App {
         longitude: f64,
         quoting: Option<crate::model::ReplyTarget>,
     ) {
+        self.sent_sound();
         self.backend.send(Command::SendLocation {
             chat,
             latitude,
@@ -7160,6 +7186,7 @@ impl App {
         }
         // The text is on its way, so there is nothing left to restore.
         self.store_draft(&chat, "");
+        self.sent_sound();
         self.backend.send(Command::SendText {
             chat,
             text,
@@ -7371,6 +7398,9 @@ impl App {
                 }),
             }
         }
+        if !sends.is_empty() {
+            self.sent_sound();
+        }
         for send in sends {
             let chat = chat.clone();
             let caption = caption.take();
@@ -7421,6 +7451,7 @@ impl App {
             paths.len(),
             if paths.len() == 1 { "" } else { "s" }
         ));
+        self.sent_sound();
         self.backend.send(Command::SendFiles {
             chat,
             paths,
@@ -8805,6 +8836,7 @@ impl App {
                     return;
                 }
                 let to_chats = std::mem::take(&mut self.forward_recipients);
+                self.sent_sound();
                 self.backend.send(Command::Forward {
                     from_chat: chat,
                     messages,
@@ -9437,6 +9469,7 @@ impl App {
                         self.locale,
                         "Sending the sticker pack…",
                     ));
+                    self.sent_sound();
                     self.backend.send(Command::SendStickerPack { chat, dir });
                     self.follow_sent_chat();
                 }
@@ -9455,6 +9488,7 @@ impl App {
             Action::SendSticker(path) => {
                 if let Some(chat) = self.open_chat.clone() {
                     let quoting = self.reply_to.take();
+                    self.sent_sound();
                     self.backend.send(Command::SendSticker {
                         chat,
                         path,
@@ -9502,6 +9536,7 @@ impl App {
                 if let Some(chat) = self.open_chat.clone() {
                     self.toast("Sending GIF…");
                     let quoting = self.reply_to.take();
+                    self.sent_sound();
                     self.backend.send(Command::SendGif { chat, gif, quoting });
                     self.picker = None;
                     self.follow_outgoing();
@@ -10290,17 +10325,12 @@ impl App {
                         .send(Command::SetAccountPrivacy { kind, choice });
                 }
             }
-            Action::SetNotificationSound { mention, sound } => {
-                if mention {
-                    self.settings.mention_sound = sound;
-                } else {
-                    self.settings.message_sound = sound;
-                }
+            Action::SetNotificationSound { slot, sound } => {
+                *self.settings.sound_mut(slot) = sound;
                 self.mark_settings_dirty();
             }
-            Action::PickNotificationSound { mention } => {
-                self.backend
-                    .send(Command::PickNotificationSound { mention });
+            Action::PickNotificationSound { slot } => {
+                self.backend.send(Command::PickNotificationSound { slot });
             }
             Action::PreviewSound(sound) => crate::notify::play_sound(sound),
             Action::PickDownloadFolder => self.backend.send(Command::PickDownloadFolder),
@@ -11975,6 +12005,7 @@ impl App {
                     return;
                 };
                 let quoting = self.reply_to.take();
+                self.sent_sound();
                 self.backend.send(Command::SendVoice {
                     chat,
                     samples,
@@ -12004,6 +12035,7 @@ impl App {
                     return;
                 }
                 let quoting = self.reply_to.take();
+                self.sent_sound();
                 self.backend.send(Command::SendVoice {
                     chat,
                     samples,
@@ -20617,13 +20649,24 @@ mod tests {
         let ctx = egui::Context::default();
         app.apply(
             Action::SetNotificationSound {
-                mention: true,
+                slot: crate::settings::SoundSlot::Mention,
                 sound: NotificationSound::None,
             },
             &ctx,
         );
         assert_eq!(app.settings.mention_sound, NotificationSound::None);
         assert_eq!(app.settings.message_sound, NotificationSound::Pop);
+        // The open chat and sending keep sounds of their own.
+        assert_eq!(app.settings.incoming_sound, NotificationSound::Incoming);
+        app.apply(
+            Action::SetNotificationSound {
+                slot: crate::settings::SoundSlot::Outgoing,
+                sound: NotificationSound::Receive,
+            },
+            &ctx,
+        );
+        assert_eq!(app.settings.outgoing_sound, NotificationSound::Receive);
+        assert_eq!(app.settings.incoming_sound, NotificationSound::Incoming);
     }
 
     /// Checks that incoming group mentions and quotes identify us across phone and privacy ids.

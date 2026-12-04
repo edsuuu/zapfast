@@ -412,12 +412,33 @@ pub enum NotificationSound {
     /// Pidgin's alert sound.
     #[serde(alias = "ripple")]
     Alert,
+    /// A soft, low pop in the style of WhatsApp's tone for a message that
+    /// arrives in the chat being read: the default there.
+    Incoming,
+    /// A quick rising pop in the style of WhatsApp's tone for a message
+    /// sent from here: the default there.
+    Outgoing,
     /// Whatever the operating system plays for notifications.
     System,
     /// No sound.
     None,
     /// An audio file ZapFast plays itself.
     Custom(std::path::PathBuf),
+}
+
+/// Which of ZapFast's sounds a setting picks, as WhatsApp plays one tone for
+/// a notification, another for a message arriving in the open chat and
+/// another for a message sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SoundSlot {
+    /// A notification for a new message.
+    Message,
+    /// A notification for a group message that mentions or answers us.
+    Mention,
+    /// A message arriving in the chat on screen.
+    Incoming,
+    /// A message sent from ZapFast.
+    Outgoing,
 }
 
 /// What the privacy blur hides until the pointer rests on it, as WA Web
@@ -564,6 +585,11 @@ pub struct Settings {
     /// Play the message sound for ordinary group messages. Mentions and
     /// replies to us sound either way.
     pub group_sounds: bool,
+    /// Sound for a message arriving in the chat being read, which shows no
+    /// notification.
+    pub incoming_sound: NotificationSound,
+    /// Sound for a message sent from ZapFast.
+    pub outgoing_sound: NotificationSound,
     /// Folder for new downloads. `None` keeps them in the cache. Files
     /// already downloaded stay where they are when this changes.
     pub download_folder: Option<std::path::PathBuf>,
@@ -704,6 +730,8 @@ impl Default for Settings {
             message_sound: NotificationSound::Pop,
             mention_sound: NotificationSound::PopMention,
             group_sounds: true,
+            incoming_sound: NotificationSound::Incoming,
+            outgoing_sound: NotificationSound::Outgoing,
             download_folder: None,
             keep_chats_archived: true,
             proxy: String::new(),
@@ -746,6 +774,26 @@ pub const BUILT_IN_GIPHY_KEY: Option<&str> = match option_env!("ZAPFAST_GIPHY_KE
 };
 
 impl Settings {
+    /// The sound chosen for `slot`.
+    pub fn sound(&self, slot: SoundSlot) -> &NotificationSound {
+        match slot {
+            SoundSlot::Message => &self.message_sound,
+            SoundSlot::Mention => &self.mention_sound,
+            SoundSlot::Incoming => &self.incoming_sound,
+            SoundSlot::Outgoing => &self.outgoing_sound,
+        }
+    }
+
+    /// The sound chosen for `slot`, to change it.
+    pub fn sound_mut(&mut self, slot: SoundSlot) -> &mut NotificationSound {
+        match slot {
+            SoundSlot::Message => &mut self.message_sound,
+            SoundSlot::Mention => &mut self.mention_sound,
+            SoundSlot::Incoming => &mut self.incoming_sound,
+            SoundSlot::Outgoing => &mut self.outgoing_sound,
+        }
+    }
+
     pub fn wallpaper_color_for(&self, dark: bool) -> WallpaperColor {
         if dark {
             self.dark_wallpaper_color

@@ -25,7 +25,8 @@
 > servidor MCP para agentes (`zapfast mcp`, veja
 > [Agent access](docs/_reference/settings-and-files.md#agent-access-mcp)),
 > desfoque de privacidade de fotos, nomes e mensagens, canais num lugar
-> próprio, som de notificação no estilo do WhatsApp, fonte e contraste do
+> próprio, sons no estilo do WhatsApp (notificação, conversa aberta e mensagem
+> enviada), fonte e contraste do
 > WhatsApp Web atual, um balão de "digitando" do tamanho certo, comandos de
 > figurinha no chat (`!sticker`, `!sticker-audio`, `!help`) e a opção de manter
 > mensagens apagadas e de visualização única (Configurações > Conversas). Instale e

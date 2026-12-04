@@ -677,7 +677,7 @@ pub enum Command {
     PickStickerArchive,
     /// Asks for an audio file to use as a notification sound.
     PickNotificationSound {
-        mention: bool,
+        slot: crate::settings::SoundSlot,
     },
     /// Stores a chat's own notification sound.
     SetChatSound {
@@ -1614,7 +1614,7 @@ pub enum Event {
     WallpaperImagePicked(Result<std::path::PathBuf, String>),
     /// An audio file chosen as a notification sound.
     NotificationSoundPicked {
-        mention: bool,
+        slot: crate::settings::SoundSlot,
         path: std::path::PathBuf,
     },
     /// The group behind an invite link.

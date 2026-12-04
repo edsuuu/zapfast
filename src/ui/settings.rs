@@ -9,7 +9,7 @@ use crate::calls::DeviceKind;
 use crate::i18n::Locale;
 use crate::model::{Action, Dialog, Page};
 use crate::privacy::{PrivacyChoice, PrivacyKind};
-use crate::settings::{Settings, ThemeChoice, WallpaperColor};
+use crate::settings::{Settings, SoundSlot, ThemeChoice, WallpaperColor};
 use crate::theme::{self, Icon, Palette};
 use crate::wallpaper;
 
@@ -526,13 +526,15 @@ fn sections(app: &App) -> Vec<Section> {
         |settings| &mut settings.notifications,
     );
     if app.account().settings.notifications {
-        let (title, description) = sound_text(locale, false);
+        let (title, description) = sound_text(locale, SoundSlot::Message);
         notifications.toggle(
             translated(locale, "Show message content in notifications"),
             translated(locale, "When off, they say only “New message”."),
             |settings| &mut settings.notification_content,
         );
-        notifications.row(title, description, |ui, app| sound_control(ui, app, false));
+        notifications.row(title, description, |ui, app| {
+            sound_control(ui, app, SoundSlot::Message)
+        });
         notifications.row(
             translated(locale, "Limit repeat notifications"),
             translated(
@@ -570,9 +572,21 @@ fn sections(app: &App) -> Vec<Section> {
             ),
             |settings| &mut settings.group_sounds,
         );
-        let (title, description) = sound_text(locale, true);
-        notifications.row(title, description, |ui, app| sound_control(ui, app, true));
+        let (title, description) = sound_text(locale, SoundSlot::Mention);
+        notifications.row(title, description, |ui, app| {
+            sound_control(ui, app, SoundSlot::Mention)
+        });
     }
+    // Like WhatsApp, the chat on screen and sending have sounds of their own,
+    // whether or not notifications are on.
+    let (title, description) = sound_text(locale, SoundSlot::Incoming);
+    notifications.row(title, description, |ui, app| {
+        sound_control(ui, app, SoundSlot::Incoming)
+    });
+    let (title, description) = sound_text(locale, SoundSlot::Outgoing);
+    notifications.row(title, description, |ui, app| {
+        sound_control(ui, app, SoundSlot::Outgoing)
+    });
 
     let mut devices = Section::new(translated(locale, "Audio and video"));
     devices.row(
@@ -2199,31 +2213,37 @@ fn account_toggle(
     }
 }
 
-/// Title and description of the sound for new messages or for mentions and
-/// replies to us, as Pidgin plays one sound for messages and alerts when a
-/// chat says your name.
-fn sound_text(locale: Locale, mention: bool) -> (Text, Text) {
-    if mention {
-        (
+/// Title and description of each of ZapFast's sounds, as Pidgin plays one
+/// sound for messages and alerts when a chat says your name, and WhatsApp
+/// plays others in the open chat and on sending.
+fn sound_text(locale: Locale, slot: SoundSlot) -> (Text, Text) {
+    match slot {
+        SoundSlot::Message => (translated(locale, "Message sound"), Text::default()),
+        SoundSlot::Mention => (
             translated(locale, "Mention sound"),
             translated(locale, "When a group mentions you or replies to you."),
-        )
-    } else {
-        (translated(locale, "Message sound"), Text::default())
+        ),
+        SoundSlot::Incoming => (
+            translated(locale, "Sound in the open chat"),
+            translated(
+                locale,
+                "When a message arrives in the chat on screen, which shows no notification.",
+            ),
+        ),
+        SoundSlot::Outgoing => (
+            translated(locale, "Sent message sound"),
+            translated(locale, "When you send a message from here."),
+        ),
     }
 }
 
 /// The sound menu, with a button that plays the current choice.
-fn sound_control(ui: &mut egui::Ui, app: &mut App, mention: bool) {
+fn sound_control(ui: &mut egui::Ui, app: &mut App, slot: SoundSlot) {
     use crate::i18n::{gettext, pgettext};
     use crate::settings::NotificationSound;
     let palette = app.palette;
     let locale = app.locale;
-    let current = if mention {
-        app.settings.mention_sound.clone()
-    } else {
-        app.settings.message_sound.clone()
-    };
+    let current = app.settings.sound(slot).clone();
     let choices = [
         (
             NotificationSound::Pop,
@@ -2233,6 +2253,11 @@ fn sound_control(ui: &mut egui::Ui, app: &mut App, mention: bool) {
             NotificationSound::PopMention,
             gettext(locale, "Pop for mentions"),
         ),
+        (
+            NotificationSound::Incoming,
+            gettext(locale, "Soft pop (open chat)"),
+        ),
+        (NotificationSound::Outgoing, gettext(locale, "Send pop")),
         (NotificationSound::Receive, "Pidgin".into()),
         (NotificationSound::Alert, gettext(locale, "Pidgin alert")),
         (NotificationSound::System, gettext(locale, "System default")),
@@ -2263,21 +2288,21 @@ fn sound_control(ui: &mut egui::Ui, app: &mut App, mention: bool) {
     {
         app.actions.push(Action::PreviewSound(current.clone()));
     }
-    let response = egui::ComboBox::from_id_salt(("notification-sound", mention))
+    let response = egui::ComboBox::from_id_salt(("notification-sound", slot))
         .selected_text(selected)
         .width(170.0_f32.min(ui.available_width()))
         .show_ui(ui, |ui| {
             for (sound, name) in choices {
                 if ui.selectable_label(current == sound, name).clicked() {
                     app.actions
-                        .push(Action::SetNotificationSound { mention, sound });
+                        .push(Action::SetNotificationSound { slot, sound });
                 }
             }
             if ui
                 .selectable_label(false, gettext(locale, "Choose a file…"))
                 .clicked()
             {
-                app.actions.push(Action::PickNotificationSound { mention });
+                app.actions.push(Action::PickNotificationSound { slot });
             }
         });
     theme::reveal_focus(&response.response);
@@ -2468,7 +2493,7 @@ mod tests {
         window.toggle("Check for updates", "Ask GitHub once a day.", |settings| {
             &mut settings.check_for_updates
         });
-        let (title, description) = sound_text(locale, false);
+        let (title, description) = sound_text(locale, SoundSlot::Message);
         window.row(title, description, |_, _| {});
         window.toggle(
             translated(locale, "Play sounds for group messages"),
