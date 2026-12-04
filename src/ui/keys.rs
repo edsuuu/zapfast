@@ -1010,6 +1010,9 @@ fn on_overlay_button(ctx: &egui::Context, area: egui::Id) -> bool {
         })
     });
     let overlay = egui::LayerId::new(egui::Order::Foreground, area);
+    // An overlay drawn inside another layer (the picture editor in the
+    // attachment review) names that layer for its buttons.
+    let embedded = ctx.data(|data| data.get_temp::<egui::LayerId>(area.with("embedded-layer")));
     focused.is_some_and(|(layer, clicks)| {
         clicks
             && ctx.memory(|memory| {
@@ -1019,6 +1022,7 @@ fn on_overlay_button(ctx: &egui::Context, area: egui::Id) -> bool {
                 // drawn above every Foreground one is surely above it.
                 memory.allows_interaction(layer)
                     && (memory.top_modal_layer() == Some(overlay)
+                        || embedded == Some(layer)
                         || layer.order > egui::Order::Foreground)
             })
     })
