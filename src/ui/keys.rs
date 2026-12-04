@@ -2316,7 +2316,7 @@ mod tests {
                 ..Modifiers::NONE
             }
         };
-        let composer = egui::Id::new("composer-text");
+        let composer = egui::Id::unique("composer-text");
         let press_in_composer = |app: &mut App, key: Key, modifiers: Modifiers| {
             app.actions.clear();
             ctx.memory_mut(|memory| memory.request_focus(composer));
@@ -2367,6 +2367,7 @@ mod tests {
             phase: crate::calls::CallPhase::Active,
             started: Some(std::time::Instant::now()),
             muted: false,
+            speaker_muted: false,
             camera_on: false,
             remote_video: false,
             video_requested: false,

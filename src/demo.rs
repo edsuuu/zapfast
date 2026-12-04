@@ -25617,7 +25617,7 @@ mod tests {
                 ..egui::Modifiers::NONE
             }
         };
-        let composer = egui::Id::new("composer-text");
+        let composer = egui::Id::unique("composer-text");
         for key in [egui::Key::Period, egui::Key::Semicolon] {
             let mut app = app();
             let ctx = egui::Context::default();
@@ -25632,7 +25632,7 @@ mod tests {
             );
             assert_eq!(
                 ctx.memory(|memory| memory.focused()),
-                Some(egui::Id::new("emoji-search")),
+                Some(egui::Id::unique("emoji-search")),
                 "{key:?} focused the picker's search"
             );
             press_key(&mut app, &ctx, egui::Key::Escape, egui::Modifiers::NONE);
