@@ -4118,3 +4118,12 @@ msgstr "прослухано"
 #: src/a11y.rs:362
 msgid "not sent"
 msgstr "не надіслано"
+
+msgid "Waiting for this message"
+msgstr "Очікування цього повідомлення"
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "Очікування цього повідомлення. Відкрийте WhatsApp на телефоні"
+
+msgid "Volume"
+msgstr "Гучність"

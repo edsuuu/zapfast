@@ -4022,3 +4022,12 @@ msgstr "reproduzida"
 #: src/a11y.rs:362
 msgid "not sent"
 msgstr "não enviada"
+
+msgid "Waiting for this message"
+msgstr "A aguardar esta mensagem"
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "A aguardar esta mensagem. Abra o WhatsApp no telemóvel"
+
+msgid "Volume"
+msgstr "Volume"

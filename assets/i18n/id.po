@@ -4007,3 +4007,12 @@ msgstr "tidak terkirim"
 #: src/ui/dialogs.rs:568
 msgid "Message {number}"
 msgstr "Kirim pesan ke {number}"
+
+msgid "Waiting for this message"
+msgstr "Menunggu pesan ini"
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "Menunggu pesan ini. Buka WhatsApp di ponsel Anda"
+
+msgid "Volume"
+msgstr "Volume"

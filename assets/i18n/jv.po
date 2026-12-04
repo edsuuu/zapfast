@@ -3756,3 +3756,12 @@ msgstr "diputer"
 #: src/a11y.rs:362
 msgid "not sent"
 msgstr "ora kekirim"
+
+msgid "Waiting for this message"
+msgstr "Ngenteni pesen iki"
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "Ngenteni pesen iki. Bukak WhatsApp ing telpon sampeyan"
+
+msgid "Volume"
+msgstr "Volume"

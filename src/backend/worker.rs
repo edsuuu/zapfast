@@ -6339,7 +6339,7 @@ impl Worker {
                     }
                 }
                 _ => Content::Unsupported {
-                    what: "Waiting for this message. Open WhatsApp on your phone".to_owned(),
+                    what: crate::model::WAITING_FOR_MESSAGE.to_owned(),
                 },
             },
             status: if from_me {
@@ -6412,6 +6412,12 @@ impl Worker {
         }
         let existing = self.archive.message(&chat, &message.id).ok().flatten();
         let is_new = existing.is_none();
+        // The real message arriving for a stand-in filed when it could not
+        // be decrypted is announced then, since the stand-in was not.
+        let replaces_waiting = existing
+            .as_ref()
+            .is_some_and(|existing| existing.content.is_waiting())
+            && !message.content.is_waiting();
         let mut message = message;
         // A duplicate delivery or a history replay reclassifies the same
         // message. Carry what the row already knew about its files over, or
@@ -6459,7 +6465,8 @@ impl Worker {
         }
         // The phone may have read it, and reacted, before it reached us.
         let read_on_phone = self.settle_early_events(&chat, &message.id);
-        let unread = is_new
+        let arrived = is_new || replaces_waiting;
+        let unread = arrived
             && !message.from_me
             && !read_on_phone
             && self
@@ -6471,7 +6478,10 @@ impl Worker {
                 // distinct id already passed the duplicate check above.
                 .is_none_or(|through| message.timestamp >= through);
         if unread {
-            let _ = self.archive.bump_unread(&chat);
+            // A stand-in replaced by its message was counted already.
+            if is_new {
+                let _ = self.archive.bump_unread(&chat);
+            }
         } else if message.from_me
             && matches!(
                 message.status,
@@ -6490,7 +6500,10 @@ impl Worker {
             .unwrap_or(message);
         self.polish(&mut stored);
         // Notify only for live incoming messages, not history replay.
-        let incoming = (unread && !self.syncing).then(|| stored.clone());
+        // A stand-in says nothing worth a notification: the real message
+        // gets one when it arrives.
+        let incoming =
+            (unread && !self.syncing && !stored.content.is_waiting()).then(|| stored.clone());
         self.emit(Event::Messages {
             chat: chat.clone(),
             messages: vec![stored],
@@ -25959,6 +25972,33 @@ mod receipt_tests {
                 .timestamp,
             140
         );
+    }
+
+    #[test]
+    fn a_message_that_was_waiting_is_announced_when_it_arrives() {
+        let (mut worker, events, _inbox, _wa) = worker();
+        let announced = |events: &std::sync::mpsc::Receiver<Event>| {
+            std::iter::from_fn(|| events.try_recv().ok())
+                .filter(|event| matches!(event, Event::Incoming { .. }))
+                .count()
+        };
+        worker.store_message(
+            Message {
+                content: Content::Unsupported {
+                    what: crate::model::WAITING_FOR_MESSAGE.to_owned(),
+                },
+                ..incoming("photo", 500)
+            },
+            None,
+            None,
+        );
+        assert_eq!(announced(&events), 0, "the stand-in is not announced");
+        assert_eq!(unread(&worker), 1);
+        worker.store_message(incoming("photo", 500), None, None);
+        assert_eq!(announced(&events), 1, "the real message is");
+        assert_eq!(unread(&worker), 1, "and counted once");
+        worker.store_message(incoming("photo", 500), None, None);
+        assert_eq!(announced(&events), 0, "a duplicate is not");
     }
 
     #[test]

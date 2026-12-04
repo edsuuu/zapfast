@@ -4511,3 +4511,12 @@ msgstr "Pop suave (conversa aberta)"
 #: src/ui/settings.rs
 msgid "Send pop"
 msgstr "Pop de envio"
+
+msgid "Waiting for this message"
+msgstr "Aguardando esta mensagem"
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "Aguardando esta mensagem. Abra o WhatsApp no seu celular"
+
+msgid "Volume"
+msgstr "Volume"

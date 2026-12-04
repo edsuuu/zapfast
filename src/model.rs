@@ -1563,7 +1563,17 @@ pub enum GalleryKind {
     Video,
 }
 
+/// What a message that could not be decrypted yet holds until the sender's
+/// phone sends it again.
+pub const WAITING_FOR_MESSAGE: &str = "Waiting for this message. Open WhatsApp on your phone";
+
 impl Content {
+    /// Whether this is the stand-in for a message that could not be
+    /// decrypted yet, which the real message replaces when it arrives.
+    pub fn is_waiting(&self) -> bool {
+        matches!(self, Self::Unsupported { what } if what == WAITING_FOR_MESSAGE)
+    }
+
     /// Whether a live location sent at `sent` has stopped by `now`: its
     /// sender ended it, or it has outlived the longest share.
     pub fn live_location_over(&self, sent: i64, now: i64) -> bool {
@@ -1753,6 +1763,9 @@ impl Content {
                     .unwrap_or_else(|| "Disappearing messages changed".to_owned())
             }
             Self::Revoked => "This message was deleted".to_owned(),
+            Self::Unsupported { what } if what == WAITING_FOR_MESSAGE => {
+                "Waiting for this message".to_owned()
+            }
             Self::Unsupported { what } => format!("Unsupported message ({what})"),
             Self::PhoneOnly {
                 live_location: true,
@@ -2072,7 +2085,7 @@ fn video_label(gif: bool, note: bool) -> &'static str {
 /// The labels a summary of content other than text starts with. Summaries
 /// are made in English where the archive and the worker build them, and
 /// [`localized_summary`] translates the label when one is shown.
-const SUMMARY_LABELS: [&str; 26] = [
+const SUMMARY_LABELS: [&str; 27] = [
     "Photo",
     "Video",
     "GIF",
@@ -2089,6 +2102,7 @@ const SUMMARY_LABELS: [&str; 26] = [
     "Poll",
     "This message was deleted",
     "Unsupported message",
+    "Waiting for this message",
     "View once photo",
     "View once video",
     "View once voice message",
@@ -2124,6 +2138,7 @@ fn summary_label(
         "Poll" => gettext(locale, "Poll"),
         "This message was deleted" => gettext(locale, "This message was deleted"),
         "Unsupported message" => gettext(locale, "Unsupported message"),
+        "Waiting for this message" => gettext(locale, "Waiting for this message"),
         "View once photo" => gettext(locale, "View once photo"),
         "View once video" => gettext(locale, "View once video"),
         "View once voice message" => gettext(locale, "View once voice message"),

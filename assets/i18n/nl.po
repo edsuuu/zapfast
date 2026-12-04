@@ -4049,3 +4049,12 @@ msgstr "niet verzonden"
 #: src/ui/dialogs.rs:568
 msgid "Message {number}"
 msgstr "Bericht naar {number}"
+
+msgid "Waiting for this message"
+msgstr "Wachten op dit bericht"
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "Wachten op dit bericht. Open WhatsApp op je telefoon"
+
+msgid "Volume"
+msgstr "Volume"

@@ -4140,3 +4140,12 @@ msgstr "v sobotu"
 msgctxt "weekday in a phrase"
 msgid "Sunday"
 msgstr "v neděli"
+
+msgid "Waiting for this message"
+msgstr "Čeká se na tuto zprávu"
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "Čeká se na tuto zprávu. Otevřete WhatsApp v telefonu"
+
+msgid "Volume"
+msgstr "Hlasitost"

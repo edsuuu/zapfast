@@ -4262,3 +4262,12 @@ msgstr "listopada"
 msgctxt "month in a date"
 msgid "December"
 msgstr "grudnia"
+
+msgid "Waiting for this message"
+msgstr "Oczekiwanie na tę wiadomość"
+
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr "Oczekiwanie na tę wiadomość. Otwórz WhatsApp w telefonie"
+
+msgid "Volume"
+msgstr "Głośność"

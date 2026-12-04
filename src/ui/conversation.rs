@@ -9835,12 +9835,13 @@ fn content(
                     theme::icon(ui, Icon::CircleAlert, 14.0, palette.dim);
                 },
                 |ui| {
-                    theme::text(
-                        ui,
-                        format!("Unsupported: {what}"),
-                        theme::regular(13.5),
-                        palette.secondary,
-                    );
+                    let text = if what == crate::model::WAITING_FOR_MESSAGE {
+                        crate::i18n::gettext(view.locale, crate::model::WAITING_FOR_MESSAGE)
+                            .into_owned()
+                    } else {
+                        format!("Unsupported: {what}")
+                    };
+                    theme::text(ui, text, theme::regular(13.5), palette.secondary);
                 },
             );
             None
