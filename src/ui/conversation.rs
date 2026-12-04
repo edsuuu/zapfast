@@ -10,7 +10,9 @@ use egui::{
 };
 
 use crate::animation;
-use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
+use crate::app::{
+    App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight, SenderLabels,
+};
 use crate::geo::Spot;
 use crate::markup;
 use crate::model::{
@@ -2781,6 +2783,7 @@ struct View<'a> {
     keyboard_navigation: &'a std::cell::Cell<bool>,
     /// Resolves a name with the message's stored name as fallback.
     names_or: &'a dyn Fn(&str, Option<&str>) -> String,
+    sender_labels: &'a dyn Fn(&str, Option<&str>) -> SenderLabels,
     /// Resolves mention names without replacing our name with "You".
     mention_names: &'a dyn Fn(&str) -> String,
     avatars: &'a HashMap<String, Option<PathBuf>>,
@@ -3211,6 +3214,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
         avatars.insert(sender, picture);
     }
     let names_or = |id: &str, hint: Option<&str>| app.display_name_or(id, hint);
+    let sender_labels = |id: &str, hint: Option<&str>| app.group_sender_labels(chat, id, hint);
     let mention_names = |id: &str| app.mention_name(id);
     let keyboard_navigation = std::cell::Cell::new(false);
     // The list's name says whose messages it holds. Built only while a screen
@@ -3258,6 +3262,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
         reaction_emoji: &app.settings.reaction_emoji,
         keyboard_navigation: &keyboard_navigation,
         names_or: &names_or,
+        sender_labels: &sender_labels,
         mention_names: &mention_names,
         avatars: &avatars,
         contacts: &app.contacts,
@@ -3740,6 +3745,12 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                         // scroll area's containers in between, and keeps its
                         // id while rows above it come and go from the layout.
                         let current = cursor == Some(index);
+                        let first_in_run =
+                            new_day || previous.is_none_or(|previous| !same_run(previous, message));
+                        let show_sender = shows_sender_pictures(chat)
+                            && !message.from_me
+                            && first_in_run
+                            && !matches!(message.content, Content::DisappearingTimer { .. });
                         // A row laid out only because a jump or the divider
                         // lays out every row, far from the view, is laid out
                         // hidden: it is off screen whatever this frame
@@ -3805,15 +3816,6 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                                     }
                                     ui.add_space(4.0);
                                 }
-                                let show_sender = shows_sender_pictures(chat)
-                                    && !message.from_me
-                                    && (new_day
-                                        || previous
-                                            .is_none_or(|previous| !same_run(previous, message)));
-                                // The first message of a run from one side, as the
-                                // phone draws it: a little apart, with a tail.
-                                let first_in_run = new_day
-                                    || previous.is_none_or(|previous| !same_run(previous, message));
                                 // Messages curls its tail under a run's last bubble.
                                 // The sender's picture: beside the first message of a
                                 // run in WhatsApp's style, beside the last in Messages.
@@ -4032,10 +4034,11 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                                                 crate::i18n::gettext(view.locale, "You")
                                                     .into_owned()
                                             } else {
-                                                (view.names_or)(
+                                                (view.sender_labels)(
                                                     &message.sender,
                                                     message.sender_name.as_deref(),
                                                 )
+                                                .name
                                             };
                                             let summary: String = message
                                                 .content
@@ -4166,9 +4169,15 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                         // frames pay nothing for the label.
                         if ui.ctx().accesskit_node_builder(row.inner, |_| ()).is_some() {
                             let sender = if message.from_me {
-                                crate::i18n::gettext(view.locale, "You").into_owned()
+                                SenderLabels {
+                                    name: crate::i18n::gettext(view.locale, "You").into_owned(),
+                                    detail: None,
+                                }
                             } else {
-                                (view.names_or)(&message.sender, message.sender_name.as_deref())
+                                (view.sender_labels)(
+                                    &message.sender,
+                                    message.sender_name.as_deref(),
+                                )
                             };
                             // The same text the bubble draws as its body or caption.
                             let text = match &message.content {
@@ -4219,12 +4228,16 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                             let unread = divider.as_ref().is_some_and(|(id, ..)| row_contains(id));
                             let quoted = members.iter().find_map(|member| member.quoted.as_ref());
                             let reply = quoted.map(|quoted| {
+                                let SenderLabels { name, detail } = quoted_sender(
+                                    &view,
+                                    quoted,
+                                    &crate::i18n::gettext(view.locale, "You"),
+                                );
                                 (
-                                    quoted_sender_name(
-                                        &view,
-                                        quoted,
-                                        &crate::i18n::gettext(view.locale, "You"),
-                                    ),
+                                    match detail {
+                                        Some(detail) => format!("{name}, {detail}"),
+                                        None => name,
+                                    },
                                     markup::plain(
                                         &quoted.summary_in(view.locale),
                                         &quote_mentions(&view, quoted),
@@ -4263,7 +4276,13 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
                                     day: day.as_deref(),
                                     notices: &pin_notices,
                                     unread,
-                                    sender: &sender,
+                                    sender: &sender.name,
+                                    sender_tag: if show_sender {
+                                        chat.member_tag(&message.sender)
+                                    } else {
+                                        None
+                                    },
+                                    sender_detail: sender.detail.as_deref().filter(|_| show_sender),
                                     body: &body,
                                     time: &time,
                                     status: status.as_deref(),
@@ -5280,7 +5299,9 @@ fn bubble(
                         actions.push(sender_info_action(message));
                     }
                     if ui.is_rect_visible(rect) {
-                        let name = (view.names_or)(&message.sender, message.sender_name.as_deref());
+                        let name =
+                            (view.sender_labels)(&message.sender, message.sender_name.as_deref())
+                                .name;
                         super::blur::hiding(
                             ui,
                             super::blur::photos(),
@@ -5919,6 +5940,120 @@ fn bubble_margin(palette: &Palette, message: &Message, over_picture: bool) -> Ma
     }
 }
 
+struct SenderHeading {
+    name: Rect,
+    detail: Option<(Rect, widgets::Line)>,
+}
+
+impl SenderHeading {
+    /// The body can make a bubble wider than its heading.
+    fn paint_detail(self, ui: &egui::Ui, color: Color32) {
+        if let Some((row, detail)) = self.detail.filter(|(row, _)| ui.is_rect_visible(*row)) {
+            let size = detail.size();
+            let right = row.right().max(ui.min_rect().right());
+            let at = pos2(right - size.x, row.center().y - size.y / 2.0);
+            // The privacy blur hides the number or username beside a name too.
+            let start = super::blur::mark(ui);
+            detail.paint(ui, at, color);
+            if super::blur::names() && !super::blur::messages() {
+                super::blur::since(
+                    ui,
+                    start,
+                    Rect::from_min_size(at, size).expand(4.0),
+                    super::blur::RADIUS,
+                );
+            }
+        }
+    }
+}
+
+/// Lays out a sender's name, optional tag pill and secondary label.
+fn sender_heading(
+    ui: &mut egui::Ui,
+    labels: &SenderLabels,
+    tag: Option<&str>,
+    color: Color32,
+    background: Color32,
+    palette: &Palette,
+) -> SenderHeading {
+    let font = theme::semibold(13.0);
+    let width = ui.available_width();
+    let gap = 6.0;
+    let detail = labels
+        .detail
+        .as_deref()
+        .filter(|_| width >= 56.0)
+        .map(|text| {
+            widgets::line(
+                ui,
+                text,
+                theme::regular(11.5),
+                palette.secondary,
+                width * 0.42,
+                1,
+            )
+        });
+    let detail_width = detail
+        .as_ref()
+        .map_or(0.0, |line| line.size().x + 2.0 * gap);
+    let left_width = (width - detail_width).max(1.0);
+    let tag = tag.filter(|_| left_width >= 42.0);
+    if tag.is_none() && detail.is_none() {
+        return SenderHeading {
+            name: widgets::rich_text(ui, &labels.name, font, color).rect,
+            detail: None,
+        };
+    }
+    let padding = vec2(6.0, 1.0);
+    let fill = theme::blend(background, color, 0.16);
+    let ink = theme::readable_on(fill, theme::blend(color, fill, 0.10), palette.text, 4.5);
+    let tag = tag.map(|text| {
+        widgets::line(
+            ui,
+            text,
+            theme::regular(11.5),
+            ink,
+            left_width * 0.4 - 2.0 * padding.x,
+            1,
+        )
+    });
+    let pill = tag
+        .as_ref()
+        .map_or(egui::Vec2::ZERO, |tag| tag.size() + 2.0 * padding);
+    let tag_width = tag.as_ref().map_or(0.0, |_| gap + pill.x);
+    let name = widgets::line(
+        ui,
+        &labels.name,
+        font,
+        color,
+        (left_width - tag_width).max(1.0),
+        1,
+    );
+    let row_width = name.size().x + tag_width + detail_width;
+    let (row, _) =
+        ui.allocate_exact_size(vec2(row_width, name.size().y.max(pill.y)), Sense::hover());
+    let name_rect = Rect::from_min_size(
+        pos2(row.left(), row.center().y - name.size().y / 2.0),
+        name.size(),
+    );
+    if ui.is_rect_visible(row) {
+        name.paint(ui, name_rect.min, color);
+        if let Some(tag) = tag {
+            let pill = Rect::from_min_size(
+                pos2(name_rect.right() + gap, row.center().y - pill.y / 2.0),
+                pill,
+            );
+            ui.painter()
+                .rect_filled(pill, (pill.height() / 2.0).round(), fill);
+            tag.paint(ui, pill.min + padding, ink);
+        }
+    }
+    SenderHeading {
+        name: name_rect,
+        detail: detail.map(|detail| (row, detail)),
+    }
+}
+
 /// Draws a message bubble and its menu.
 #[allow(clippy::too_many_arguments)]
 fn bubble_frame(
@@ -5967,27 +6102,33 @@ fn bubble_frame(
         .show(ui, |ui| {
             ui.set_max_width(max_width);
             ui.spacing_mut().item_spacing.y = 4.0;
-            if show_sender && view.chat.is_group() {
-                let name = (view.names_or)(&message.sender, message.sender_name.as_deref());
+            let heading = if show_sender && view.chat.is_group() {
+                let labels = (view.sender_labels)(&message.sender, message.sender_name.as_deref());
                 let name_start = super::blur::mark(ui);
-                let response = widgets::rich_text(
+                let heading = sender_heading(
                     ui,
-                    &name,
-                    theme::semibold(13.0),
+                    &labels,
+                    view.chat.member_tag(&message.sender),
                     palette.sender(crate::util::hue(&message.sender)),
+                    if fill == Color32::TRANSPARENT {
+                        palette.chat
+                    } else {
+                        fill
+                    },
+                    &palette,
                 );
                 // A blurred message hides its sender's name with it.
                 if super::blur::names() && !super::blur::messages() {
                     super::blur::since(
                         ui,
                         name_start,
-                        response.rect.expand(4.0),
+                        heading.name.expand(4.0),
                         super::blur::RADIUS,
                     );
                 }
                 let response = ui
                     .interact(
-                        response.rect,
+                        heading.name,
                         ui.scope_id().with(("sender", &message.id)),
                         Sense::CLICK,
                     )
@@ -5997,12 +6138,14 @@ fn bubble_frame(
                 if response.clicked() {
                     actions.push(sender_info_action(message));
                 }
+                Some(heading)
             } else {
                 // A name from an earlier frame must not trim the text's
                 // click target below.
                 ui.ctx()
                     .data_mut(|data| data.remove::<Rect>(bubble_id.with("sender")));
-            }
+                None
+            };
             // Reserve the label's line now and paint it once the contents
             // are measured, at their start: an own bubble lays out from the
             // right, and its width is known only then.
@@ -6106,6 +6249,9 @@ fn bubble_frame(
                 ui.ctx().data_mut(|data| {
                     data.insert_temp(bubble_id.with("forwarded"), painted);
                 });
+            }
+            if let Some(heading) = heading {
+                heading.paint_detail(ui, palette.secondary);
             }
         });
     if super::blur::messages() {
@@ -6589,15 +6735,22 @@ fn quotes_me(view: &View<'_>, quoted: &crate::model::Quoted) -> bool {
     view.me == Some(quoted.sender.as_str())
 }
 
-/// The name a quote's block draws for its sender, and the message label
-/// reads: `you` for our own message, otherwise the name `names_or` resolves,
-/// which prefers a saved contact name to the one the quote carries.
-fn quoted_sender_name(view: &View<'_>, quoted: &crate::model::Quoted, you: &str) -> String {
-    if quotes_me(view, quoted) {
+/// The sender labels a quote draws and its accessibility label reads.
+fn quoted_sender(view: &View<'_>, quoted: &crate::model::Quoted, you: &str) -> SenderLabels {
+    if !quotes_me(view, quoted)
+        && quoted
+            .chat
+            .as_deref()
+            .is_none_or(|chat| chat == view.chat.id)
+    {
+        return (view.sender_labels)(&quoted.sender, quoted.sender_name.as_deref());
+    }
+    let name = if quotes_me(view, quoted) {
         you.to_owned()
     } else {
         (view.names_or)(&quoted.sender, quoted.sender_name.as_deref())
-    }
+    };
+    SenderLabels { name, detail: None }
 }
 
 fn quote_block(
@@ -6610,7 +6763,7 @@ fn quote_block(
 ) {
     let palette = view.palette;
     let mine = quotes_me(view, quoted);
-    let who = quoted_sender_name(view, quoted, "You");
+    let sender = quoted_sender(view, quoted, "You");
     let summary = markup::plain(
         &quoted.summary_in(view.locale),
         &quote_mentions(view, quoted),
@@ -6656,12 +6809,27 @@ fn quote_block(
                     // Under the privacy blur the quoted name hides too, unless
                     // it is yours or the whole message is already blurred.
                     let name_start = super::blur::mark(ui);
-                    let name = widgets::rich_text(ui, &who, theme::semibold(12.5), colours.name);
+                    let name = if sender.detail.is_some() {
+                        let heading = sender_heading(
+                            ui,
+                            &sender,
+                            None,
+                            colours.name,
+                            colours.fill,
+                            &palette,
+                        );
+                        let name = heading.name;
+                        heading.paint_detail(ui, colours.text);
+                        name
+                    } else {
+                        widgets::rich_text(ui, &sender.name, theme::semibold(12.5), colours.name)
+                            .rect
+                    };
                     if super::blur::names() && !super::blur::messages() && !mine {
                         super::blur::since(
                             ui,
                             name_start,
-                            name.rect.expand(4.0),
+                            name.expand(4.0),
                             super::blur::RADIUS,
                         );
                     }
@@ -7633,6 +7801,7 @@ pub(crate) fn list_menu(
         .into_iter()
         .collect();
     let names_or = |id: &str, hint: Option<&str>| app.display_name_or(id, hint);
+    let sender_labels = |id: &str, hint: Option<&str>| app.group_sender_labels(chat, id, hint);
     let mention_names = |id: &str| app.mention_name(id);
     let avatars = HashMap::new();
     let keyboard_navigation = std::cell::Cell::new(false);
@@ -7654,6 +7823,7 @@ pub(crate) fn list_menu(
         reaction_emoji: &app.settings.reaction_emoji,
         keyboard_navigation: &keyboard_navigation,
         names_or: &names_or,
+        sender_labels: &sender_labels,
         mention_names: &mention_names,
         avatars: &avatars,
         contacts: &app.contacts,
@@ -8326,7 +8496,7 @@ fn inner_entries(view: &View<'_>, message: &Message) -> Vec<InnerEntry> {
         });
     }
     if shows_sender_pictures(view.chat) && !message.from_me {
-        let name = (view.names_or)(&message.sender, message.sender_name.as_deref());
+        let name = (view.sender_labels)(&message.sender, message.sender_name.as_deref()).name;
         entries.push(InnerEntry {
             label: crate::a11y::fill(
                 &crate::i18n::gettext(view.locale, "Info about {name}"),
@@ -13996,6 +14166,7 @@ END:VCARD"
                         Content::Sticker {
                             media,
                             animated: false,
+                            sound: None,
                         }
                     };
                     message.quoted = Some(crate::model::Quoted {
@@ -14125,6 +14296,7 @@ END:VCARD"
                 message.content = Content::Sticker {
                     media: media.clone(),
                     animated: false,
+                    sound: None,
                 };
                 ready.store(state >= 2, std::sync::atomic::Ordering::Relaxed);
                 if state == 2 {
@@ -14785,6 +14957,7 @@ END:VCARD"
         );
         let chat = Chat::new("1@s.whatsapp.net".into(), "Ada".into());
         let names_or = |id: &str, hint: Option<&str>| app.display_name_or(id, hint);
+        let sender_labels = |id: &str, hint: Option<&str>| app.group_sender_labels(&chat, id, hint);
         let mention_names = |id: &str| app.mention_name(id);
         let avatars = HashMap::new();
         let keyboard_navigation = std::cell::Cell::new(false);
@@ -14805,6 +14978,7 @@ END:VCARD"
             reaction_emoji: &app.settings.reaction_emoji,
             keyboard_navigation: &keyboard_navigation,
             names_or: &names_or,
+            sender_labels: &sender_labels,
             mention_names: &mention_names,
             avatars: &avatars,
             contacts: &app.contacts,
