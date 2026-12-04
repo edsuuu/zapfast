@@ -440,7 +440,7 @@ pub enum NotificationSound {
     /// arrives in the chat being read: the default there.
     Incoming,
     /// A quick rising pop in the style of WhatsApp's tone for a message
-    /// sent from here: the default there.
+    /// sent from here, for those who pick it: sending is silent by default.
     Outgoing,
     /// Whatever the operating system plays for notifications.
     System,
@@ -620,7 +620,7 @@ pub struct Settings {
     /// Sound for a message arriving in the chat being read, which shows no
     /// notification.
     pub incoming_sound: NotificationSound,
-    /// Sound for a message sent from ZapFast.
+    /// Sound for a message sent from ZapFast, none by default.
     pub outgoing_sound: NotificationSound,
     /// Folder for new downloads. `None` keeps them in the cache. Files
     /// already downloaded stay where they are when this changes.
@@ -766,7 +766,7 @@ impl Default for Settings {
             mention_sound: NotificationSound::PopMention,
             group_sounds: true,
             incoming_sound: NotificationSound::Incoming,
-            outgoing_sound: NotificationSound::Outgoing,
+            outgoing_sound: NotificationSound::None,
             download_folder: None,
             keep_chats_archived: true,
             proxy: String::new(),
