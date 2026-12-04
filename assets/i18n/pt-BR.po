@@ -4520,3 +4520,279 @@ msgstr "Aguardando esta mensagem. Abra o WhatsApp no seu celular"
 
 msgid "Volume"
 msgstr "Volume"
+
+msgid "A ZIP copy and its original were removed with the cache, so the attachment was dropped."
+msgstr "Uma cópia ZIP e o arquivo original foram apagados junto com o cache, então o anexo foi descartado."
+
+msgid "A ZIP copy was removed with the cache. The original file is staged again."
+msgstr "Uma cópia ZIP foi apagada junto com o cache. O arquivo original voltou para os anexos."
+
+msgid "Add attachments"
+msgstr "Adicionar anexos"
+
+msgid "Answer without the proxy? Accept again to answer."
+msgstr "Atender sem o proxy? Aceite de novo para atender."
+
+msgid "Attachment {}"
+msgstr "Anexo {}"
+
+msgid "Automatic"
+msgstr "Automático"
+
+msgid "Background"
+msgstr "Fundo"
+
+msgid "Block"
+msgstr "Bloquear"
+
+msgid "Block contact"
+msgstr "Bloquear contato"
+
+msgid "Block contact?"
+msgstr "Bloquear contato?"
+
+msgid "Block {name}? You will no longer receive their direct messages or calls. This keeps your chat history."
+msgstr "Bloquear {name}? Você não vai mais receber mensagens diretas nem ligações dessa pessoa. O histórico da conversa é mantido."
+
+msgid "Blur"
+msgstr "Desfocar"
+
+msgid "Brush size"
+msgstr "Tamanho do pincel"
+
+msgid "Call anyway"
+msgstr "Ligar mesmo assim"
+
+msgid "Call without the proxy?"
+msgstr "Ligar sem o proxy?"
+
+msgid "Calls don't use your proxy. WhatsApp's call servers will see this computer's address."
+msgstr "As ligações não usam o seu proxy. Os servidores de chamada do WhatsApp vão ver o endereço deste computador."
+
+msgid "Choose Emoji"
+msgstr "Escolher emoji"
+
+msgid "Choose Emoji:"
+msgstr "Escolher emoji:"
+
+msgid "Choose an icon colour when your panel uses a custom theme."
+msgstr "Escolha a cor do ícone quando o seu painel usa um tema personalizado."
+
+msgid "Close (Esc)"
+msgstr "Fechar (Esc)"
+
+msgid "Connect to WhatsApp to block or unblock contacts."
+msgstr "Conecte ao WhatsApp para bloquear ou desbloquear contatos."
+
+msgid "Could not change this contact's block. Try again, or use WhatsApp on your phone."
+msgstr "Não foi possível mudar o bloqueio deste contato. Tente de novo ou use o WhatsApp no celular."
+
+msgid "Could not create a ZIP copy. Kept the original."
+msgstr "Não foi possível criar a cópia ZIP. O original foi mantido."
+
+msgid "Could not load blocked contacts."
+msgstr "Não foi possível carregar os contatos bloqueados."
+
+msgid "Couldn't send notification reply"
+msgstr "Não foi possível enviar a resposta da notificação"
+
+msgid "Couldn't send notification reply. Its text is in the chat."
+msgstr "Não foi possível enviar a resposta da notificação. O texto está na conversa."
+
+msgid "Create ZIP copy"
+msgstr "Criar cópia ZIP"
+
+msgid "Creating ZIP copy…"
+msgstr "Criando cópia ZIP…"
+
+msgid "Crop"
+msgstr "Recortar"
+
+msgid "Dark"
+msgstr "Escuro"
+
+msgid "Dark panel"
+msgstr "Painel escuro"
+
+msgid "Discard attachments"
+msgstr "Descartar anexos"
+
+msgid "Discard reply"
+msgstr "Descartar resposta"
+
+msgid "Done"
+msgstr "Concluído"
+
+msgid "Draw"
+msgstr "Desenhar"
+
+msgid "Edit picture"
+msgstr "Editar imagem"
+
+msgid "Escape leaves the text field, then F labels everything you can click. Type a label to click it."
+msgstr "Esc sai do campo de texto e depois F marca tudo o que dá para clicar. Digite uma marca para clicar nela."
+
+msgid "Export chat"
+msgstr "Exportar conversa"
+
+msgid "Exported files are not encrypted. Locked chats cannot be exported."
+msgstr "Os arquivos exportados não são criptografados. Conversas trancadas não podem ser exportadas."
+
+msgid "Exporting…"
+msgstr "Exportando…"
+
+msgid "Export…"
+msgstr "Exportar…"
+
+msgid "Filled"
+msgstr "Preenchido"
+
+msgid "Finish editing the picture before sending"
+msgstr "Termine de editar a imagem antes de enviar"
+
+msgid "Follow system"
+msgstr "Seguir o sistema"
+
+msgid "High definition quality"
+msgstr "Qualidade em alta definição"
+
+msgid "Include downloaded attachments (ZIP)"
+msgstr "Incluir anexos baixados (ZIP)"
+
+msgid "Keyboard hints"
+msgstr "Atalhos de teclado na tela"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Light panel"
+msgstr "Painel claro"
+
+msgid "Message {number}"
+msgstr "Enviar mensagem para {number}"
+
+msgid "Messages"
+msgstr "Mensagens"
+
+msgid "Muted"
+msgstr "Silenciada"
+
+msgid "Muted until {time}"
+msgstr "Silenciada até {time}"
+
+msgid "No blocked contacts"
+msgstr "Nenhum contato bloqueado"
+
+msgid "No members found"
+msgstr "Nenhum membro encontrado"
+
+msgid "Only"
+msgstr "Somente"
+
+msgid "Opening the camera…"
+msgstr "Abrindo a câmera…"
+
+msgid "Original colours"
+msgstr "Cores originais"
+
+msgid "Photo {}"
+msgstr "Foto {}"
+
+msgid "Picture in picture"
+msgstr "Picture-in-picture"
+
+msgid "Remove attachment"
+msgstr "Remover anexo"
+
+msgid "Retry notification reply"
+msgstr "Tentar enviar a resposta da notificação de novo"
+
+msgid "Save all messages stored on this computer. Missing history and attachments will not be downloaded."
+msgstr "Salva todas as mensagens guardadas neste computador. Histórico e anexos que faltam não serão baixados."
+
+msgid "Search members"
+msgstr "Buscar membros"
+
+msgid "Shapes"
+msgstr "Formas"
+
+msgid "Show coloured mini pills for each chat's labels under its message preview."
+msgstr "Mostra pequenas etiquetas coloridas com as marcações de cada conversa abaixo da prévia da mensagem."
+
+msgid "Show label badges in chat list"
+msgstr "Mostrar etiquetas na lista de conversas"
+
+msgid "Stop"
+msgstr "Parar"
+
+msgid "Take a photo"
+msgstr "Tirar uma foto"
+
+msgid "Take photo (Enter)"
+msgstr "Tirar foto (Enter)"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "The camera could not open"
+msgstr "Não foi possível abrir a câmera"
+
+msgid "Tray icon"
+msgstr "Ícone da bandeja"
+
+msgid "Turn camera off"
+msgstr "Desligar câmera"
+
+msgid "Turn camera on"
+msgstr "Ligar câmera"
+
+msgid "Type a reply"
+msgstr "Digite uma resposta"
+
+msgid "Unblock"
+msgstr "Desbloquear"
+
+msgid "Unblock contact"
+msgstr "Desbloquear contato"
+
+msgid "Unblock contact?"
+msgstr "Desbloquear contato?"
+
+msgid "Unblock {name}? You will be able to exchange messages and calls again."
+msgstr "Desbloquear {name}? Vocês vão poder trocar mensagens e ligações de novo."
+
+msgid "Undo"
+msgstr "Desfazer"
+
+msgid "Voice message playing in {chat}"
+msgstr "Mensagem de voz tocando em {chat}"
+
+msgid "Wait for the picture edit to finish"
+msgstr "Espere a edição da imagem terminar"
+
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+msgid "ZIP copy: {before} to {after}"
+msgstr "Cópia ZIP: de {before} para {after}"
+
+msgid "ZIP would not make this file smaller. Kept the original."
+msgstr "O ZIP não deixaria este arquivo menor. O original foi mantido."
+
+msgid "online"
+msgstr "online"
+
+msgid "typing…"
+msgstr "digitando…"
+
+msgid "{messages} messages, {files} attachments; {missing} unavailable"
+msgstr "{messages} mensagens, {files} anexos; {missing} indisponíveis"
+
+msgid "{names} and {last} are typing…"
+msgstr "{names} e {last} estão digitando…"
+
+msgid "{name} is typing…"
+msgstr "{name} está digitando…"
+
+msgid "Group"
+msgstr "Grupo"
