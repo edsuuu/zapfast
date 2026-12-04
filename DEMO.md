@@ -70,6 +70,8 @@ dialog with a spot pasted in. `camera` opens the camera to take a photo,
 with a stock picture in place of a real one. `typing`, `mention`, and
 `emoji-complete` preview the multiline field and inline suggestions;
 `composer-markup` a draft whose WhatsApp markup is styled as it is typed.
+`--demo-page zip-copy` stages one compressible file and opens attachment review
+with **Create ZIP copy** visible.
 `mention-everyone` shows the group's synthetic `@all` message with the
 everyone suggestion at the top of the composer list.
 Use `--demo-page blocked` to preview a blocked conversation, `blocked-contacts`

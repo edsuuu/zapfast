@@ -168,7 +168,7 @@ pub fn bar(app: &mut App, ui: &mut egui::Ui) -> bool {
                     },
                 );
                 send = ui
-                    .add_enabled_ui(send_ready, |ui| {
+                    .add_enabled_ui(send_ready && !app.compression_in_progress(), |ui| {
                         theme::circle_button(
                             ui,
                             Icon::Send,
@@ -312,6 +312,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         image_editor::show_in_ui(app, ui);
         return;
     }
+    let view_once = app.pending_view_once;
+    let clearing = app.storage_clearing;
+    let busy = app.compression_in_progress();
+    let compressing = app
+        .pending
+        .get(selected)
+        .is_some_and(|item| app.compressing(item.id));
     let Some(item) = app.pending.get_mut(selected) else {
         return;
     };
@@ -319,6 +326,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let can_edit = editable(&item.item);
     let name = file_name(&item.item);
     let mut edit = false;
+    let mut compress = false;
     let mut close = false;
     ui.painter()
         .rect_filled(ui.available_rect_before_wrap(), 0.0, palette.surface);
@@ -367,6 +375,32 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             },
         );
     }
+    if compressing || (!busy && !view_once && !clearing && item.item.zip_source().is_some()) {
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(Rect::from_min_max(
+                    egui::pos2(header.center().x + 30.0, header.top()),
+                    egui::pos2(header.right() - 12.0, header.bottom()),
+                ))
+                .layout(Layout::right_to_left(Align::Center)),
+            |ui| {
+                if compressing {
+                    ui.label(crate::i18n::gettext(app.locale, "Creating ZIP copy…"));
+                    ui.spinner();
+                } else {
+                    compress = theme::soft_button(
+                        ui,
+                        &palette,
+                        None,
+                        &crate::i18n::gettext(app.locale, "Create ZIP copy"),
+                        false,
+                    )
+                    .tab_stop(Stop::ReviewZip)
+                    .clicked();
+                }
+            },
+        );
+    }
     // Keep room at the sides without leaving a large band between the
     // toolbar and the picture (or between the picture and its caption).
     let rect = ui.available_rect_before_wrap().shrink2(vec2(20.0, 8.0));
@@ -409,6 +443,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     if edit {
         app.actions.push(Action::EditPicture(target));
+    }
+    if compress {
+        app.actions.push(Action::CompressAttachment(target));
     }
     if close {
         app.actions.push(Action::ClearPending);
