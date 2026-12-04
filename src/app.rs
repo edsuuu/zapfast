@@ -10916,6 +10916,8 @@ impl App {
                     // hotkey bound to it (a voice chat's mute key). The shell
                     // restores and raises the window through Win32 instead,
                     // and falls back to egui's focus only if Windows refuses.
+                    // No new window is made, so no later one replays a token.
+                    self.window_activation.take();
                     self.raise_window = true;
                     ctx.request_repaint();
                 } else {
