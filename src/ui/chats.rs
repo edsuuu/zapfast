@@ -70,7 +70,7 @@ fn body(app: &mut App, ui: &mut egui::Ui) {
 /// disabled list (beneath a narrow window's sliding chat) leaves the keys
 /// to the view coming in.
 fn search_keyboard(app: &mut App, ui: &egui::Ui) {
-    let field = egui::Id::new("chat-search");
+    let field = egui::Id::unique("chat-search");
     if !ui.is_enabled()
         || app.search.trim().is_empty()
         || app.locked_folder_open()
@@ -299,7 +299,7 @@ fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
         let response = widgets::search_field(
             ui,
             &palette,
-            egui::Id::new(id),
+            egui::Id::unique(id),
             &mut text,
             hint.as_ref(),
             width,
@@ -321,7 +321,7 @@ fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
     let response = widgets::search_field(
         ui,
         &palette,
-        egui::Id::new("chat-search"),
+        egui::Id::unique("chat-search"),
         &mut text,
         crate::i18n::gettext(app.locale, "Search").as_ref(),
         width,
@@ -487,7 +487,7 @@ fn title_fits(width: f32, available: f32, buttons: f32, spacing: f32) -> bool {
 
 /// Where the chat list header's first row was laid out, for layout tests.
 pub(crate) fn header_row_id() -> egui::Id {
-    egui::Id::new("chat-list-header-row")
+    egui::Id::unique("chat-list-header-row")
 }
 
 fn macos_header(app: &mut App, ui: &mut egui::Ui) {
@@ -582,12 +582,18 @@ fn macos_header(app: &mut App, ui: &mut egui::Ui) {
 
 /// Stable main-list row id used by interaction tests.
 pub fn chat_row_id(chat: &str) -> egui::Id {
-    egui::Id::new(("chat-row", chat))
+    egui::Id::unique(("chat-row", chat))
+}
+
+/// Stable id of the menu `App::open_chat_menu` keeps open, for tests.
+#[cfg(any(test, feature = "demo"))]
+pub fn chat_menu_id(chat: &str) -> egui::Id {
+    egui::Id::unique(("chat-menu", chat))
 }
 
 /// Stable filter-chip id used by interaction tests.
 pub fn filter_chip_id(filter: ChatFilter) -> egui::Id {
-    egui::Id::new(("chat-filter", filter as u8))
+    egui::Id::unique(("chat-filter", filter as u8))
 }
 
 /// Width of the fade over the filter chips' right edge.
@@ -650,7 +656,8 @@ fn filter_chips(app: &mut App, ui: &mut egui::Ui) {
     });
     // Chips cut off at the edge fade into the panel, which says the row
     // scrolls on.
-    let hidden = output.content_size.x - output.state.offset.x - output.inner_rect.width();
+    let hidden =
+        output.content_size.x - output.state.clamped_offset().x - output.inner_rect.width();
     if hidden > 0.5 {
         // A translucent sidebar would show the fade as a band; the chips
         // are only cut there.
@@ -664,7 +671,7 @@ fn filter_chips(app: &mut App, ui: &mut egui::Ui) {
 /// Stable id for a starred row, so its menu can be addressed by the demo,
 /// by tests, and by the row that keeps it open.
 pub(crate) fn list_row_id(chat: &str, id: &str) -> egui::Id {
-    egui::Id::new(("list-row", chat, id))
+    egui::Id::unique(("list-row", chat, id))
 }
 
 /// The starred messages, in the place the chat list usually takes. Newest
@@ -703,7 +710,6 @@ fn starred_list(app: &mut App, ui: &mut egui::Ui) {
                     ui,
                     &palette,
                     &entry.message,
-                    entry.starred_at,
                     conversation::Marks { starred: true },
                     &mut actions,
                 );
@@ -712,7 +718,7 @@ fn starred_list(app: &mut App, ui: &mut egui::Ui) {
     app.actions.append(&mut actions);
 }
 
-/// One starred message: where it is, when it was starred, and the message's own
+/// One starred message: where it is, when it was sent, and the message's own
 /// words inside a bubble drawn from its side and fill. Clicking opens its chat
 /// at the message; right-clicking the bubble opens the chat's own menu.
 fn starred_row(
@@ -720,7 +726,6 @@ fn starred_row(
     ui: &mut egui::Ui,
     palette: &Palette,
     message: &Message,
-    marked_at: i64,
     marks: conversation::Marks,
     actions: &mut Vec<Action>,
 ) {
@@ -757,9 +762,7 @@ fn starred_row(
     // subject is named after its members, never "Unknown".
     let name = app.chat_title_of(&message.chat);
     let label = format!("{name}, {words}");
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &label)
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
     if !ui.is_rect_visible(rect) {
         return;
     }
@@ -767,7 +770,8 @@ fn starred_row(
         ui.painter()
             .rect_filled(rect, 6.0, palette.surface_hover.gamma_multiply(0.5));
     }
-    let when = crate::util::moment_stamp(app.locale, marked_at);
+    // The message's own date, as the phone shows it, not the star's (#882).
+    let when = crate::util::moment_stamp(app.locale, message.timestamp);
     let name_line = widgets::line(
         ui,
         &name,
@@ -950,6 +954,10 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
     let mut scroll_area = egui::ScrollArea::vertical()
         .id_salt("chat-list")
         .auto_shrink([false, false]);
+    let list_id = ui.make_persistent_id(egui::IdSalt::new("chat-list"));
+    if let Some(offset) = widgets::take_scroll_offset(ui.ctx(), list_id) {
+        scroll_area = scroll_area.vertical_scroll_offset(offset.y);
+    }
     if to_top && near_top(ui, "chat-list", row_height) {
         scroll_area = scroll_area.vertical_scroll_offset(0.0);
     }
@@ -973,10 +981,9 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
     // A disabled list leaves the request and any carried scroll to the list
     // drawn for real.
     if let Some(target_row) = target_row.filter(|_| ui.is_enabled()) {
-        let id = ui.make_persistent_id(egui::IdSalt::new("chat-list"));
-        let current = egui::scroll_area::State::load(ui.ctx(), id)
+        let current = egui::scroll_area::State::load(ui.ctx(), list_id)
             .unwrap_or_default()
-            .offset
+            .clamped_offset()
             .y;
         let offset = row_scroll_offset(
             current,
@@ -1021,13 +1028,13 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
     });
     if !copy {
         ui.ctx()
-            .data_mut(|data| data.insert_temp(shared_offset_id(), output.state.offset.y));
+            .data_mut(|data| data.insert_temp(shared_offset_id(), output.state.clamped_offset().y));
     }
     app.scroll_route
         .place(crate::app::ScrollPane::Chats, output.inner_rect);
     #[cfg(test)]
     ui.ctx().data_mut(|data| {
-        data.insert_temp(list_offset_id(), output.state.offset.y);
+        data.insert_temp(list_offset_id(), output.state.clamped_offset().y);
         data.insert_temp(list_offset_id().with("id"), output.id);
     });
 }
@@ -1040,25 +1047,25 @@ fn near_top(ui: &egui::Ui, salt: &str, row_height: f32) -> bool {
     let id = ui.make_persistent_id(egui::IdSalt::new(salt));
     let offset = egui::scroll_area::State::load(ui.ctx(), id)
         .unwrap_or_default()
-        .offset
+        .clamped_offset()
         .y;
     offset <= row_height
 }
 
 /// Set while a narrow window's slide draws copies of the list.
 pub(crate) fn slide_copy_id() -> egui::Id {
-    egui::Id::new("chat-list-slide-copy")
+    egui::Id::unique("chat-list-slide-copy")
 }
 
 /// The real list's scroll offset, for the copies a slide draws.
 fn shared_offset_id() -> egui::Id {
-    egui::Id::new("chat-list-real-offset")
+    egui::Id::unique("chat-list-real-offset")
 }
 
 /// Where the chat list's scroll offset is kept for tests.
 #[cfg(test)]
 pub(crate) fn list_offset_id() -> egui::Id {
-    egui::Id::new("chat-list-offset")
+    egui::Id::unique("chat-list-offset")
 }
 
 /// The row the secret code reveals: the only thing the search then shows.
@@ -1128,7 +1135,7 @@ fn locked_list(app: &mut App, ui: &mut egui::Ui) {
         let id = ui.make_persistent_id(egui::IdSalt::new("locked-chats"));
         let current = egui::scroll_area::State::load(ui.ctx(), id)
             .unwrap_or_default()
-            .offset
+            .clamped_offset()
             .y;
         let offset = row_scroll_offset(
             current,
@@ -1215,7 +1222,7 @@ fn results(app: &mut App, ui: &mut egui::Ui) {
                             );
                             placed.widget_info(|| {
                                 egui::WidgetInfo::labeled(
-                                    egui::WidgetType::SelectableLabel,
+                                    egui::Role::Button,
                                     ui.is_enabled(),
                                     unread_announcement(&title, chat),
                                 )
@@ -1397,7 +1404,7 @@ pub(super) fn self_row(app: &mut App, ui: &mut egui::Ui) {
 
 /// The contact whose row New chat last scrolled into view as its first match.
 pub(super) fn revealed_row_id() -> egui::Id {
-    egui::Id::new("person-row-revealed")
+    egui::Id::unique("person-row-revealed")
 }
 
 /// A row that starts something, drawn like a person's: an icon on the
@@ -1410,7 +1417,7 @@ pub(super) fn action_row(app: &App, ui: &mut egui::Ui, icon: Icon, label: &str) 
         Sense::click(),
     );
     theme::reveal_focus(&response);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     if ui.is_rect_visible(rect) {
         if response.hovered() || response.has_focus() {
             widgets::row_highlight(ui, &palette, rect, palette.surface_hover);
@@ -1532,7 +1539,7 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     let mut full_preview: Option<(Rect, String, String)> = None;
     response.widget_info(|| {
         egui::WidgetInfo::selected(
-            egui::WidgetType::SelectableLabel,
+            egui::Role::Button,
             ui.is_enabled(),
             selected,
             unread_announcement(&title, chat),
@@ -1720,19 +1727,21 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
                 sender.paint(ui, pos2(x, line_y), preview_color);
                 x += width;
             }
+            // The row runs the message's lines together, as WhatsApp and
+            // Telegram do, so a short first line reads on to an ellipsis
+            // instead of looking like the whole message.
+            let text =
+                crate::markup::plain(&app.resolve_mention_tokens(&last.full_in(app.locale)), &[]);
             let words = widgets::line(
                 ui,
-                &crate::markup::plain(
-                    &app.resolve_mention_tokens(&last.summary_in(app.locale)),
-                    &[],
-                ),
+                &text.split_whitespace().collect::<Vec<_>>().join(" "),
                 theme::regular(14.0),
                 preview_color,
                 (badge_right - x).max(0.0),
                 1,
             );
-            // The row shows one line: offer the whole message when that line
-            // was cut short or the message has more lines than it.
+            // Offer the whole message when the row cut it short or ran its
+            // lines together.
             if words.galley.elided || last.full.trim_end() != last.summary {
                 let area = Rect::from_min_max(
                     pos2(left, line_y - 4.0),
@@ -1757,8 +1766,9 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
         app.actions.push(Action::OpenChat(chat.id.clone()));
     }
     let menu_palette = palette;
-    // The favorite item is translated, so its width counts in the reader's
-    // language.
+    // Every row is measured in the reader's language, so the menu is as wide
+    // as its longest label there. Labels measured in English cut a longer
+    // translation short (#1162).
     let favorite_label = if chat.favorite {
         crate::i18n::gettext(app.locale, "Remove from favorites")
     } else {
@@ -1767,15 +1777,20 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     let menu_width = widgets::menu_width(
         ui,
         &[
-            "Mark as read",
-            "Mark as unread",
-            "Pin to top",
+            &crate::i18n::gettext(app.locale, "Mark as read"),
+            &crate::i18n::gettext(app.locale, "Mark as unread"),
+            &crate::i18n::gettext(app.locale, "Pin to top"),
+            &crate::i18n::gettext(app.locale, "Unpin"),
             favorite_label.as_ref(),
-            "Unarchive",
+            &crate::i18n::gettext(app.locale, "Archive"),
+            &crate::i18n::gettext(app.locale, "Unarchive"),
             &crate::i18n::gettext(app.locale, "Leave group"),
             &crate::i18n::gettext(app.locale, "Leave channel"),
-            "Unlock chat",
-            "Copy number",
+            &crate::i18n::gettext(app.locale, "Unmute"),
+            &crate::i18n::gettext(app.locale, "Lock chat"),
+            &crate::i18n::gettext(app.locale, "Unlock chat"),
+            &crate::i18n::gettext(app.locale, "Copy number"),
+            &crate::i18n::gettext(app.locale, "Info"),
             &crate::i18n::gettext(app.locale, "Clear chat"),
             &crate::i18n::gettext(app.locale, "Delete chat"),
             &super::blocking::label(app, &chat.id),
@@ -1788,8 +1803,8 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
             ui,
             &[
                 &crate::i18n::gettext(app.locale, "Mute"),
-                "Notification sound",
-                "Voice message speed",
+                &crate::i18n::gettext(app.locale, "Notification sound"),
+                &crate::i18n::gettext(app.locale, "Voice message speed"),
                 &crate::i18n::gettext(app.locale, "Labels"),
             ],
             true,
@@ -1802,6 +1817,7 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     #[cfg(any(test, feature = "demo"))]
     let popup = if app.open_chat_menu.as_deref() == Some(chat.id.as_str()) {
         popup
+            .id(chat_menu_id(&chat.id))
             .open_memory(Some(egui::SetOpenCommand::Bool(true)))
             .at_position(response.rect.left_top() + vec2(12.0, 8.0))
     } else {
@@ -1821,7 +1837,7 @@ const FULL_PREVIEW_CHARS: usize = 2_000;
 
 /// Where a chat row's latest-message preview sits, for hover tests.
 pub fn preview_id(chat: &str) -> egui::Id {
-    egui::Id::new(("chat-preview", chat))
+    egui::Id::unique(("chat-preview", chat))
 }
 
 /// Shows the whole last message while the pointer rests on a chat row's
@@ -1870,7 +1886,7 @@ const COMPACT_FADE: f32 = 16.0;
 
 /// Where one avatar in the collapsed chat list was drawn.
 pub fn compact_chat_id(chat: &str) -> egui::Id {
-    egui::Id::new(("chat-rail", chat))
+    egui::Id::unique(("chat-rail", chat))
 }
 
 /// Width of the navigation rail, which the chats' avatars fill while the
@@ -1903,6 +1919,10 @@ pub(super) fn compact_list(app: &mut App, ui: &mut egui::Ui) {
         .id_salt("chat-rail")
         .auto_shrink([false, false])
         .min_scrolled_height(0.0);
+    let list_id = ui.make_persistent_id(egui::IdSalt::new("chat-rail"));
+    if let Some(offset) = widgets::take_scroll_offset(ui.ctx(), list_id) {
+        scroll_area = scroll_area.vertical_scroll_offset(offset.y);
+    }
     if to_top && near_top(ui, "chat-rail", COMPACT_CELL) {
         scroll_area = scroll_area.vertical_scroll_offset(0.0);
     }
@@ -1920,10 +1940,9 @@ pub(super) fn compact_list(app: &mut App, ui: &mut egui::Ui) {
         .filter(|_| !copy)
         .and_then(|target| chats.iter().position(|chat| chat.id == *target));
     if let Some(target_row) = target_row {
-        let id = ui.make_persistent_id(egui::IdSalt::new("chat-rail"));
-        let current = egui::scroll_area::State::load(ui.ctx(), id)
+        let current = egui::scroll_area::State::load(ui.ctx(), list_id)
             .unwrap_or_default()
-            .offset
+            .clamped_offset()
             .y;
         let offset = row_scroll_offset(
             current,
@@ -1973,7 +1992,10 @@ pub(super) fn compact_list(app: &mut App, ui: &mut egui::Ui) {
     }
     if !copy {
         ui.ctx().data_mut(|data| {
-            data.insert_temp(shared_offset_id().with("rail"), output.state.offset.y);
+            data.insert_temp(
+                shared_offset_id().with("rail"),
+                output.state.clamped_offset().y,
+            );
         });
         app.scroll_route.place(pane, output.inner_rect);
     }
@@ -1982,7 +2004,7 @@ pub(super) fn compact_list(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     if !palette.vibrant() {
         let rect = output.inner_rect;
-        let offset = output.state.offset.y;
+        let offset = output.state.clamped_offset().y;
         if offset > 0.5 {
             widgets::fade_top(ui, rect, COMPACT_FADE, palette.rail());
         }
@@ -1992,7 +2014,10 @@ pub(super) fn compact_list(app: &mut App, ui: &mut egui::Ui) {
     }
     #[cfg(test)]
     ui.ctx().data_mut(|data| {
-        data.insert_temp(list_offset_id().with("compact"), output.state.offset.y);
+        data.insert_temp(
+            list_offset_id().with("compact"),
+            output.state.clamped_offset().y,
+        );
         data.insert_temp(list_offset_id().with("compact-viewport"), output.inner_rect);
         data.insert_temp(list_offset_id().with("compact-id"), output.id);
     });
@@ -2005,9 +2030,7 @@ fn compact_locked_entry(app: &mut App, ui: &mut egui::Ui) {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), COMPACT_CELL), Sense::click());
     theme::reveal_focus(&response);
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &label)
-    });
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
     if ui.is_rect_visible(rect) {
         if response.hovered() {
             ui.painter().rect_filled(
@@ -2033,7 +2056,7 @@ fn compact_locked_entry(app: &mut App, ui: &mut egui::Ui) {
 
 /// Where the collapsed locked-chats entry was drawn.
 fn compact_locked_id() -> egui::Id {
-    egui::Id::new("chat-rail-locked")
+    egui::Id::unique("chat-rail-locked")
 }
 
 /// One avatar in the collapsed chat list: a click opens the chat, hovering
@@ -2048,7 +2071,7 @@ fn compact_row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response 
     theme::reveal_focus_in(ui, &response);
     response.widget_info(|| {
         egui::WidgetInfo::selected(
-            egui::WidgetType::SelectableLabel,
+            egui::Role::Button,
             ui.is_enabled(),
             selected,
             unread_announcement(&title, chat),
@@ -2397,26 +2420,20 @@ fn voice_speed_menu(app: &mut App, ui: &mut egui::Ui, palette: &Palette, chat: &
     )
     .collect();
     let items: Vec<&str> = options.iter().map(|(_, label)| label.as_str()).collect();
-    widgets::submenu(
-        ui,
-        palette,
-        Icon::Play,
-        "Voice message speed",
-        &items,
-        |ui| {
-            for (speed, label) in &options {
-                let speed = *speed;
-                let checked = chat.voice_speed == speed;
-                if widgets::menu_item(ui, palette, checked.then_some(Icon::Check), label) {
-                    app.actions.push(Action::SetChatVoiceSpeed {
-                        chat: chat.id.clone(),
-                        speed,
-                    });
-                    ui.close();
-                }
+    let label = crate::i18n::gettext(app.locale, "Voice message speed");
+    widgets::submenu(ui, palette, Icon::Play, &label, &items, |ui| {
+        for (speed, label) in &options {
+            let speed = *speed;
+            let checked = chat.voice_speed == speed;
+            if widgets::menu_item(ui, palette, checked.then_some(Icon::Check), label) {
+                app.actions.push(Action::SetChatVoiceSpeed {
+                    chat: chat.id.clone(),
+                    speed,
+                });
+                ui.close();
             }
-        },
-    );
+        }
+    });
 }
 
 #[cfg(test)]
@@ -2688,7 +2705,7 @@ mod tests {
             list(&mut app, ui);
             offset = egui::scroll_area::State::load(ui.ctx(), scroll_id)
                 .expect("chat-list scroll state")
-                .offset
+                .clamped_offset()
                 .y;
         });
         output.textures_delta.clear();
@@ -2707,9 +2724,7 @@ mod tests {
         let id = ctx
             .data(|data| data.get_temp::<egui::Id>(id))
             .expect("the list was drawn");
-        let mut state = egui::scroll_area::State::load(ctx, id).expect("scroll state");
-        state.offset.y = offset;
-        state.store(ctx, id);
+        widgets::scroll_offset_later(ctx, id, vec2(0.0, offset));
     }
 
     /// A send follows its chat to the top only from a list that is within a
@@ -2818,7 +2833,7 @@ mod tests {
                     list(&mut app, ui);
                     offset = egui::scroll_area::State::load(ui.ctx(), scroll_id)
                         .expect("locked-chats scroll state")
-                        .offset
+                        .clamped_offset()
                         .y;
                 },
             );
@@ -2989,6 +3004,7 @@ mod tests {
                 delta: vec2(0.0, -60.0),
                 modifiers: egui::Modifiers::NONE,
                 phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
             },
         ]);
         frame(vec![egui::Event::PointerMoved(pointer)]);
