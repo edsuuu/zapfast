@@ -9,7 +9,7 @@ use crate::calls::DeviceKind;
 use crate::i18n::Locale;
 use crate::model::{Action, Dialog, Page};
 use crate::privacy::{PrivacyChoice, PrivacyKind};
-use crate::settings::{Settings, SoundSlot, ThemeChoice, TrayIcon, WallpaperColor};
+use crate::settings::{Settings, SoundSlot, ThemeChoice, WallpaperColor};
 use crate::theme::{self, Icon, Palette};
 use crate::wallpaper;
 
@@ -2247,22 +2247,24 @@ fn custom_titlebar_switch(ui: &mut egui::Ui, app: &mut App) {
 
 /// The words of one tray icon choice. Literal `gettext` calls, so the
 /// translator template finds every choice.
-fn tray_icon_label(locale: Locale, choice: TrayIcon) -> Cow<'static, str> {
+#[cfg(target_os = "linux")]
+fn tray_icon_label(locale: Locale, choice: crate::settings::TrayIcon) -> Cow<'static, str> {
     match choice {
-        TrayIcon::Automatic => crate::i18n::gettext(locale, "Automatic"),
-        TrayIcon::LightPanel => crate::i18n::gettext(locale, "Light panel"),
-        TrayIcon::DarkPanel => crate::i18n::gettext(locale, "Dark panel"),
-        TrayIcon::Original => crate::i18n::gettext(locale, "Original colours"),
+        crate::settings::TrayIcon::Automatic => crate::i18n::gettext(locale, "Automatic"),
+        crate::settings::TrayIcon::LightPanel => crate::i18n::gettext(locale, "Light panel"),
+        crate::settings::TrayIcon::DarkPanel => crate::i18n::gettext(locale, "Dark panel"),
+        crate::settings::TrayIcon::Original => crate::i18n::gettext(locale, "Original colours"),
     }
 }
 
+#[cfg(target_os = "linux")]
 fn tray_icon_picker(ui: &mut egui::Ui, app: &mut App) {
     let selected = tray_icon_label(app.locale, app.settings.tray_icon);
     let response = egui::ComboBox::from_id_salt("tray_icon")
         .selected_text(selected.to_string())
         .width(200.0_f32.min(ui.available_width()))
         .show_ui(ui, |ui| {
-            for choice in TrayIcon::ALL {
+            for choice in crate::settings::TrayIcon::ALL {
                 let label = tray_icon_label(app.locale, choice);
                 if ui
                     .selectable_label(app.settings.tray_icon == choice, label)
@@ -2275,7 +2277,7 @@ fn tray_icon_picker(ui: &mut egui::Ui, app: &mut App) {
     theme::reveal_focus(&response.response);
     response.response.widget_info(|| {
         let mut info = egui::WidgetInfo::labeled(
-            egui::WidgetType::ComboBox,
+            egui::Role::ComboBox,
             ui.is_enabled(),
             crate::i18n::gettext(app.locale, "Tray icon"),
         );
