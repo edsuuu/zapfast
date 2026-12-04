@@ -25,16 +25,19 @@ Precisa de Debian 12+, Ubuntu 23.04+ ou derivados (glibc 2.36), amd64.
 
 1. Suba a versão em `Cargo.toml` (e o `Cargo.lock`), escreva
    `packaging/release-notes/v<versão>.md`, faça o commit e o push no `main`.
-2. Rode `packaging/deb/release.sh`, que confere isso e sobe a tag
-   `v<versão>`. A tag dispara o workflow **Fork release**
-   (`.github/workflows/fork-release.yml`), que:
+2. Rode `packaging/deb/release.sh`, que confere isso, sobe a tag
+   `v<versão>` e inicia o workflow **Fork release**
+   (`.github/workflows/fork-release.yml`) no `main`. Ele roda pelo `main`, e não
+   pela tag, para reaproveitar o cache de compilação entre versões. O workflow:
    - compila em Debian 12 dentro do Docker (`build-deb.sh`, com
-     `in-container.sh` e a imagem do `Dockerfile`);
-   - cria a release `v<versão>` no GitHub com o `.deb` e as notas;
+     `in-container.sh` e a imagem do `Dockerfile`) e, ao mesmo tempo, o `.zip`
+     e o `.msi` do Windows;
+   - assina o `checksums.txt` da atualização automática;
+   - cria a release `v<versão>` no GitHub com os arquivos e as notas;
    - refaz o ramo `gh-pages` com o repositório apt assinado (`publish-apt.sh`).
 
-Não precisa de Docker nem da chave na sua máquina: só do `git` e de acesso de
-escrita ao repositório. Para publicar de novo uma tag, rode o workflow pela aba
+Não precisa de Docker nem das chaves na sua máquina: só do `git`, do `gh` e de
+acesso de escrita ao repositório. Para publicar de novo uma tag, rode o workflow pela aba
 Actions com a tag no campo `tag`.
 
 Só a última versão fica no repositório apt: o `gh-pages` é refeito do zero.

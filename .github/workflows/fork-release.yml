@@ -15,9 +15,17 @@ name: Fork release
 #
 # The Windows files carry no Authenticode signature, so SmartScreen warns on
 # a first manual install. Run it again from the Actions tab to republish a tag.
+#
+# Unlike upstream's release, both builds restore a compiler cache to save
+# time: only the fork's owner pushes to this repository, and caches written by
+# pull request runs are never visible here. The .deb and Windows builds run
+# side by side; the release job waits for both.
+#
+# Start it from main once the tag is pushed:
+#   gh workflow run "Fork release" --ref main -f tag=vX.Y.Z
+# A run started by a tag could only read and write caches of that tag, so no
+# release would ever reuse another's; a run on main shares main's caches.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -53,6 +61,15 @@ jobs:
       - name: Toolchain
         shell: bash
         run: rustup show active-toolchain
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: windows-release-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: windows-release-
       - run: cargo build --locked --release --target ${{ env.TARGET }}
         # Keep both Windows packages usable without an administrator-installed
         # VC redistributable. --target keeps this flag off host proc macros.
@@ -107,12 +124,46 @@ jobs:
             dist/*.msi
           if-no-files-found: error
 
-  release:
-    name: deb, release and apt
+  deb:
+    name: deb
     if: github.repository == 'edsuuu/zapfast'
-    needs: windows
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      ZAPFAST_GIPHY_KEY: ${{ secrets.ZAPFAST_GIPHY_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Check the tag and version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          [ "$TAG" = "v$version" ] || { echo "::error::$TAG does not match version $version in Cargo.toml"; exit 1; }
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/zapfast-build
+            target/deb
+          key: deb-${{ hashFiles('Cargo.lock', 'packaging/deb/Dockerfile') }}
+          restore-keys: deb-
+      - name: Build the .deb in Debian 12
+        run: |
+          deb=$(packaging/deb/build-deb.sh | tail -1)
+          mkdir -p dist
+          cp "$deb" dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  release:
+    name: release and apt
+    if: github.repository == 'edsuuu/zapfast'
+    needs: [windows, deb]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: write
       # publish-apt.sh checks that Pages serves gh-pages.
@@ -120,7 +171,6 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
-      ZAPFAST_GIPHY_KEY: ${{ secrets.ZAPFAST_GIPHY_KEY }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -134,24 +184,18 @@ jobs:
           git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
           git merge-base --is-ancestor HEAD refs/remotes/origin/main \
             || { echo "::error::$TAG is not on main"; exit 1; }
-      - uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cache/zapfast-build
-            target/deb
-          key: deb-${{ hashFiles('Cargo.lock', 'packaging/deb/Dockerfile') }}
-          restore-keys: deb-
-      - name: Build the .deb in Debian 12
-        run: |
-          deb=$(packaging/deb/build-deb.sh | tail -1)
-          echo "DEB=$deb" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v7
         with:
           name: windows
           path: dist
+      - uses: actions/download-artifact@v7
+        with:
+          name: deb
+          path: dist
       - name: Collect the release files
         run: |
-          cp "$DEB" dist/
+          deb=$(ls dist/*.deb)
+          echo "DEB=$PWD/$deb" >> "$GITHUB_ENV"
           ls -l dist
       - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
         with:

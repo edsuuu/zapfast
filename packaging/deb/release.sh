@@ -23,4 +23,6 @@ git fetch -q origin main
 
 git tag -a "$tag" -m "ZapFast ${version}"
 git push -q "https://github.com/${repo}.git" "refs/tags/${tag}"
-echo "pushed ${tag}; follow it at https://github.com/${repo}/actions/workflows/fork-release.yml"
+# Started on main rather than by the tag, so the builds share main's caches.
+gh workflow run "Fork release" --repo "$repo" --ref main -f tag="$tag"
+echo "pushed ${tag} and started the release; follow it at https://github.com/${repo}/actions/workflows/fork-release.yml"
