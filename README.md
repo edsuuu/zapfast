@@ -26,7 +26,9 @@
 > [Agent access](docs/_reference/settings-and-files.md#agent-access-mcp)),
 > desfoque de privacidade de fotos, nomes e mensagens, canais num lugar
 > próprio, som de notificação no estilo do WhatsApp, fonte e contraste do
-> WhatsApp Web atual e um balão de "digitando" do tamanho certo. Instale e
+> WhatsApp Web atual, um balão de "digitando" do tamanho certo, comandos de
+> figurinha no chat (`!sticker`, `!sticker-audio`, `!help`) e a opção de manter
+> mensagens apagadas e de visualização única (Configurações > Conversas). Instale e
 > atualize pelo apt: veja [Instalar este fork](#instalar-este-fork-debian-ubuntu-e-derivados).
 
 ZapFast is a WhatsApp client written in Rust with
