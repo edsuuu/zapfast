@@ -1055,6 +1055,7 @@ fn long_document_names_sample(app: &mut App) {
             sender_name: last.sender_name.clone(),
             summary: last.summary(),
             full: last.content.full_summary(),
+            missed_call: last.content.is_missed_call(),
             status: last.status,
         });
     }
@@ -1288,6 +1289,7 @@ fn media_reply_sample(app: &mut App, only_kind: Option<&str>) {
             sender_name: last.sender_name.clone(),
             summary: last.summary(),
             full: last.content.full_summary(),
+            missed_call: last.content.is_missed_call(),
             status: last.status,
         });
     }
