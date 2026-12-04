@@ -326,6 +326,36 @@ fn frame_inner(
     }
 }
 
+/// Keeps a playing animation at `position` into its loop, for an audio
+/// sticker whose sound is playing: the animation loops from when it was first
+/// shown, the sound from its click. Only a drift past a frame or so moves it,
+/// so the sound's coarse clock does not make it stutter.
+pub fn follow(ctx: &egui::Context, path: &Path, position: Duration) {
+    let cache = cache(ctx);
+    let mut animations = cache.0.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(Entry::Ready(playing)) = animations.entries.get_mut(path) else {
+        return;
+    };
+    if !playing.complete || playing.total.is_zero() {
+        return;
+    }
+    let now = Instant::now();
+    let target = Duration::from_nanos((position.as_nanos() % playing.total.as_nanos()) as u64);
+    let shown = if playing.animating {
+        Duration::from_nanos(
+            (now.duration_since(playing.started).as_nanos() % playing.total.as_nanos()) as u64,
+        )
+    } else {
+        Duration::MAX
+    };
+    let drift = shown.abs_diff(target);
+    let drift = drift.min(playing.total.saturating_sub(drift));
+    if !playing.animating || drift > Duration::from_millis(80) {
+        playing.started = now.checked_sub(target).unwrap_or(now);
+        playing.animating = true;
+    }
+}
+
 /// Forgets what is known of `path`, a failure included, so the file there is
 /// decoded afresh the next time it is drawn.
 pub fn forget(ctx: &egui::Context, path: &Path) {

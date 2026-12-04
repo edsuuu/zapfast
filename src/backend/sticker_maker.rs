@@ -138,16 +138,77 @@ pub fn fitted(bytes: &[u8]) -> Result<Vec<u8>, String> {
     Ok(with_meta(encode(&fit(&picture))?))
 }
 
+/// How bright a pixel must get, in its brightest channel, to count as
+/// picture rather than a black bar.
+const BAR_LEVEL: u8 = 32;
+
+/// The part of a video's frames inside the black bars along its edges, as
+/// `(x, y, width, height)`: a row or column is a bar when, in every frame,
+/// almost none of its pixels rise above [`BAR_LEVEL`]. Frames with no bars,
+/// or with too little left inside them, keep their whole picture.
+fn content_bounds(frames: &[&image::RgbaImage]) -> (u32, u32, u32, u32) {
+    let Some(first) = frames.first() else {
+        return (0, 0, 0, 0);
+    };
+    let (width, height) = first.dimensions();
+    let mut rows = vec![0u32; height as usize];
+    let mut columns = vec![0u32; width as usize];
+    for frame in frames {
+        if frame.dimensions() != (width, height) {
+            return (0, 0, width, height);
+        }
+        for (x, y, pixel) in frame.enumerate_pixels() {
+            let [r, g, b, a] = pixel.0;
+            if a > 0 && r.max(g).max(b) > BAR_LEVEL {
+                rows[y as usize] += 1;
+                columns[x as usize] += 1;
+            }
+        }
+    }
+    let count = frames.len() as u32;
+    // A line is picture once a few percent of it is lit in an average frame,
+    // so noise or a logo's corner in a bar does not keep the bar.
+    let lit = |seen: u32, length: u32| seen > count * length / 50;
+    let span = |lines: &[u32], length: u32| {
+        let first = lines.iter().position(|seen| lit(*seen, length))?;
+        let last = lines.iter().rposition(|seen| lit(*seen, length))?;
+        Some((first as u32, (last - first + 1) as u32))
+    };
+    match (span(&rows, width), span(&columns, height)) {
+        (Some((y, inner_height)), Some((x, inner_width)))
+            if inner_height * 4 >= height && inner_width * 4 >= width =>
+        {
+            (x, y, inner_width, inner_height)
+        }
+        _ => (0, 0, width, height),
+    }
+}
+
+/// The middle square of `bounds` in `picture`, scaled to the sticker's side,
+/// so the sticker is filled edge to edge.
+fn cover(picture: &image::RgbaImage, bounds: (u32, u32, u32, u32)) -> image::RgbaImage {
+    let (x, y, width, height) = bounds;
+    let side = width.min(height).max(1);
+    let left = x + (width - side.min(width)) / 2;
+    let top = y + (height - side.min(height)) / 2;
+    let square = image::imageops::crop_imm(picture, left, top, side, side).to_image();
+    image::imageops::resize(&square, SIDE, SIDE, image::imageops::FilterType::Lanczos3)
+}
+
 /// An animated sticker from a video's frames and the times they show,
-/// lowering quality and then frame rate until it fits WhatsApp's limit.
+/// lowering quality and then frame rate until it fits WhatsApp's limit. The
+/// video's black bars are cut away and the rest fills the square, as
+/// WhatsApp's own sticker maker crops a video.
 pub fn animated(frames: &[(std::time::Duration, image::RgbaImage)]) -> Result<Vec<u8>, String> {
     use webp_animation::prelude::*;
     if frames.is_empty() {
         return Err("The video has no frames".to_owned());
     }
+    let pictures: Vec<&image::RgbaImage> = frames.iter().map(|(_, frame)| frame).collect();
+    let bounds = content_bounds(&pictures);
     let squares: Vec<(i32, image::RgbaImage)> = frames
         .iter()
-        .map(|(at, frame)| (at.as_millis() as i32, fit(frame)))
+        .map(|(at, frame)| (at.as_millis() as i32, cover(frame, bounds)))
         .collect();
     let end = |kept: &[&(i32, image::RgbaImage)]| {
         let last = kept.last().map_or(0, |(at, _)| *at);
@@ -214,6 +275,48 @@ mod tests {
             .write_image(&picture, width, height, image::ExtendedColorType::Rgba8)
             .expect("encodes");
         bytes
+    }
+
+    /// A frame of `width` by `height` whose picture, a bright square, fills
+    /// only the rows from `top` to `bottom`, with black bars above and below.
+    fn barred(width: u32, height: u32, top: u32, bottom: u32) -> image::RgbaImage {
+        image::RgbaImage::from_fn(width, height, |x, y| {
+            if (top..bottom).contains(&y) {
+                image::Rgba([200, (x % 200) as u8 + 40, 90, 255])
+            } else {
+                image::Rgba([4, 6, 5, 255])
+            }
+        })
+    }
+
+    #[test]
+    fn a_video_s_black_bars_are_cut_away_and_its_picture_fills_the_sticker() {
+        // The shape of a phone video with a square clip in the middle.
+        let frame = barred(464, 832, 182, 650);
+        assert_eq!(content_bounds(&[&frame, &frame]), (0, 182, 464, 468));
+        let filled = cover(&frame, content_bounds(&[&frame]));
+        assert_eq!(filled.dimensions(), (SIDE, SIDE));
+        // Every edge of the sticker is picture, none of it bar or see-through.
+        for (x, y) in [
+            (0, 0),
+            (SIDE - 1, 0),
+            (0, SIDE - 1),
+            (SIDE - 1, SIDE - 1),
+            (256, 4),
+        ] {
+            let [r, _, _, a] = filled.get_pixel(x, y).0;
+            assert!(
+                r > 150 && a == 255,
+                "({x}, {y}) is {:?}",
+                filled.get_pixel(x, y)
+            );
+        }
+        // A tall video without bars keeps its middle square.
+        let plain = barred(360, 640, 0, 640);
+        assert_eq!(content_bounds(&[&plain]), (0, 0, 360, 640));
+        // A dark scene is not mistaken for bars.
+        let dark = barred(400, 400, 0, 0);
+        assert_eq!(content_bounds(&[&dark]), (0, 0, 400, 400));
     }
 
     #[test]

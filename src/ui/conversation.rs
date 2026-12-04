@@ -9415,6 +9415,17 @@ fn content(
             animated,
             sound,
         } => {
+            // While its sound plays, the picture keeps time with it rather
+            // than with when the sticker was first shown.
+            if sound.is_some()
+                && *animated
+                && let Some(path) = &media.path
+            {
+                let status = view.player.status(&message.id);
+                if status.state == crate::audio::State::Playing {
+                    animation::follow(ui.ctx(), path, status.position);
+                }
+            }
             let drawn = picture(ui, view, message, media, width, Some(*animated), actions);
             if let Some(sound) = sound {
                 sticker_sound(ui, view, message, sound, drawn, actions);
