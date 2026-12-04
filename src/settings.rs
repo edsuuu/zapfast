@@ -908,6 +908,13 @@ pub struct AccountSettings {
     /// The chip the Calls page last showed, as
     /// [`crate::model::CallFilter::key`] writes it; `None` shows every call.
     pub call_filter: Option<String>,
+    /// This fork: `!sticker`, `!sticker-audio` and `!help` answer in chats.
+    pub sticker_commands: bool,
+    /// This fork: others in the account's chats may run those commands.
+    pub sticker_commands_from_others: bool,
+    /// This fork: messages deleted by their sender and view-once media stay,
+    /// marked.
+    pub keep_hidden_messages: bool,
 }
 
 impl Default for AccountSettings {
@@ -924,6 +931,9 @@ impl Default for AccountSettings {
             history_prefetch: false,
             list_filter: None,
             call_filter: None,
+            sticker_commands: false,
+            sticker_commands_from_others: false,
+            keep_hidden_messages: false,
         }
     }
 }
@@ -942,6 +952,9 @@ impl AccountSettings {
             history_prefetch: false,
             list_filter: None,
             call_filter: None,
+            sticker_commands: false,
+            sticker_commands_from_others: false,
+            keep_hidden_messages: false,
         }
     }
 

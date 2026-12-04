@@ -23,6 +23,7 @@ pub(crate) mod sticker_import;
 mod sticker_maker;
 pub(crate) mod sticker_store;
 mod worker;
+pub use worker::extras::Extras;
 pub use worker::{PINNED_CHATS, PLUS_PINNED_CHATS, host_owned_presence};
 
 /// Result of a deletion request, without protocol errors crossing the bridge.
@@ -333,6 +334,23 @@ pub enum Command {
     SetHistoryPrefetch {
         on: bool,
         focused: Option<ChatId>,
+    },
+    /// This fork's extra behaviours, from the account's settings.
+    SetExtras(Extras),
+    /// Asks for [`Event::SyncReport`], what the phone's history upload did.
+    CheckHistorySync,
+    /// Internal: a sticker made by a chat command, ready to send. `sound` is
+    /// an OGG/Opus file for an audio sticker.
+    SendCommandSticker {
+        chat: ChatId,
+        sticker: PathBuf,
+        sound: Option<(PathBuf, u32)>,
+        quoting: Option<crate::model::ReplyTarget>,
+    },
+    /// Internal: a kept view-once message finished downloading.
+    KeptDownloaded {
+        chat: ChatId,
+        id: String,
     },
     /// A page of the chat's photos and playable videos, answered by
     /// `Event::ChatMedia`. `None` asks for the newest page; `around` centres it
@@ -1297,6 +1315,20 @@ pub enum Event {
     Labels(Vec<crate::model::Label>),
     /// Unsent text stored for each chat, sent once at startup.
     Drafts(Vec<(ChatId, String)>),
+    /// The messages of one chat this fork kept: deleted by their sender, or
+    /// sent to be viewed once.
+    Kept {
+        chat: ChatId,
+        marks: Vec<(String, crate::model::Kept)>,
+    },
+    /// One message this fork just kept.
+    KeptChanged {
+        chat: ChatId,
+        message: String,
+        kept: crate::model::Kept,
+    },
+    /// What the phone's history upload to this device did, for Settings.
+    SyncReport(crate::model::SyncReport),
     /// The starred messages of one chat, for the mark in the conversation.
     Stars {
         chat: ChatId,

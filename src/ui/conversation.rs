@@ -2743,6 +2743,8 @@ struct View<'a> {
     open_menu: Option<&'a str>,
     /// Ids of the starred messages of this chat, for the mark in the footer.
     starred: Option<&'a HashSet<String>>,
+    /// Messages of this chat kept although deleted or sent to view once.
+    kept: Option<&'a HashMap<String, crate::model::Kept>>,
     /// Ids of this chat's pinned messages, for the menu and the bubble mark.
     pins: Option<&'a HashSet<String>>,
     /// Active pins of this chat, for the notices in the transcript.
@@ -3206,6 +3208,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
             .filter(|(menu_chat, _)| *menu_chat == chat.id)
             .map(|(_, message)| message.as_str()),
         starred: app.stars.get(&chat.id),
+        kept: app.kept.get(&chat.id),
         pins: app.pins.get(&chat.id),
         pin_notices: app
             .chat_pins
@@ -5941,6 +5944,9 @@ fn bubble_frame(
             // are measured, at their start: an own bubble lays out from the
             // right, and its width is known only then.
             let forwarded = message.forwarded.then(|| forwarded_label(ui, &palette));
+            if let Some(kept) = view.kept.and_then(|kept| kept.get(&message.id)) {
+                kept_label(ui, &palette, view.locale, *kept);
+            }
             // Cards share the bubble's settled width: at least CARD_WIDTH and
             // no more than the cap. Text spans that width and stays left-aligned.
             // Bubbles without cards use the natural text width.
@@ -6774,6 +6780,57 @@ fn forwarded_label(ui: &mut egui::Ui, palette: &Palette) -> (Rect, std::sync::Ar
     (reserved, galley)
 }
 
+/// The line atop a message this fork kept: deleted by its sender, or sent
+/// to be viewed once.
+fn kept_label(
+    ui: &mut egui::Ui,
+    palette: &Palette,
+    locale: crate::i18n::Locale,
+    kept: crate::model::Kept,
+) {
+    let (icon, text, color) = match kept {
+        crate::model::Kept::Deleted => (
+            Icon::Ban,
+            crate::i18n::gettext(locale, "Deleted by the sender"),
+            palette.danger,
+        ),
+        crate::model::Kept::ViewOnce => (
+            Icon::ViewOnce,
+            crate::i18n::gettext(locale, "View once, kept here"),
+            palette.accent,
+        ),
+    };
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        &text,
+        0.0,
+        egui::TextFormat {
+            font_id: theme::regular(12.5),
+            color,
+            italics: true,
+            ..Default::default()
+        },
+    );
+    let galley = ui.painter().layout_job(job);
+    let width = FORWARDED_ICON + FORWARDED_GAP + galley.size().x;
+    let (rect, response) = ui.allocate_exact_size(vec2(width, FORWARDED_HEIGHT), Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text.as_ref()));
+    let icon_rect = Rect::from_min_size(
+        pos2(rect.left(), rect.center().y - FORWARDED_ICON / 2.0),
+        Vec2::splat(FORWARDED_ICON),
+    );
+    theme::paint_icon(ui, icon, icon_rect, FORWARDED_ICON, color);
+    ui.painter().galley(
+        pos2(
+            icon_rect.right() + FORWARDED_GAP,
+            rect.center().y - galley.size().y / 2.0,
+        ),
+        galley,
+        color,
+    );
+    ui.add_space(-1.0);
+}
+
 /// Paints a forwarded label with its left edge at `at`, as WhatsApp does:
 /// at the start of the bubble on either side. Returns where it went.
 fn paint_forwarded_label(
@@ -7517,6 +7574,7 @@ pub(crate) fn list_menu(
         selecting: false,
         motion_playing: None,
         starred: marks.starred.then_some(&stars),
+        kept: app.kept.get(&message.chat),
         pins: app.pins.get(&message.chat),
         pin_notices: &[],
     };
@@ -14017,6 +14075,7 @@ END:VCARD"
             selecting: false,
             motion_playing: None,
             starred: None,
+            kept: None,
             pins: None,
             pin_notices: &[],
         };

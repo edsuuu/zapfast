@@ -41,6 +41,8 @@ pub struct Account {
     /// The background-history state last sent to this account's worker: the
     /// switch and the chat on screen.
     pub(crate) prefetch_sent: Option<(bool, Option<ChatId>)>,
+    /// The extras last sent to this account's worker.
+    pub(crate) extras_sent: Option<crate::backend::Extras>,
     pub scroll_chat_into_view: Option<ChatId>,
     pub drafts: HashMap<ChatId, String>,
     /// Whether the open chat had a draft when opened. Keep its list priority
@@ -122,6 +124,11 @@ pub struct Account {
     /// Ids of the starred messages of each chat, for the mark in the
     /// conversation. Filled when a chat opens and on every confirmed star.
     pub stars: HashMap<ChatId, HashSet<String>>,
+    /// Messages of each chat kept although their sender deleted them, or
+    /// sent to be viewed once, for the label on their bubble.
+    pub kept: HashMap<ChatId, HashMap<String, crate::model::Kept>>,
+    /// The last history-sync check Settings asked for.
+    pub sync_report: Option<crate::model::SyncReport>,
     /// Ids of each chat's pinned messages, for its menu and its bubble mark.
     pub pins: HashMap<ChatId, HashSet<String>>,
     /// Active pins of each chat, for the line under its header.
@@ -191,6 +198,7 @@ impl Account {
             conversations: HashMap::new(),
             open_chat,
             prefetch_sent: None,
+            extras_sent: None,
             scroll_chat_into_view: None,
             drafts: HashMap::new(),
             open_draft_priority: false,
@@ -247,6 +255,8 @@ impl Account {
             starred: Vec::new(),
             show_starred: false,
             stars: HashMap::new(),
+            kept: HashMap::new(),
+            sync_report: None,
             pins: HashMap::new(),
             chat_pins: HashMap::new(),
             reply_when_loaded: None,

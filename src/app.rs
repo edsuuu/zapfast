@@ -4086,6 +4086,19 @@ impl App {
             Event::Stars { chat, ids } => {
                 self.stars.insert(chat, ids.into_iter().collect());
             }
+            Event::Kept { chat, marks } => {
+                self.kept.insert(chat, marks.into_iter().collect());
+            }
+            Event::KeptChanged {
+                chat,
+                message,
+                kept,
+            } => {
+                self.kept.entry(chat).or_default().insert(message, kept);
+            }
+            Event::SyncReport(report) => {
+                self.sync_report = Some(report);
+            }
             Event::StarChanged {
                 chat,
                 message,
@@ -4702,6 +4715,7 @@ impl App {
             Event::ChatRemoved { chat } => {
                 self.forget_chat(&chat);
                 self.stars.remove(&chat);
+                self.kept.remove(&chat);
                 self.reload_lists();
             }
             Event::ChatCleared { chat, through } => {
@@ -5447,6 +5461,8 @@ impl App {
                 self.starred.clear();
                 self.show_starred = false;
                 self.stars.clear();
+                self.kept.clear();
+                self.sync_report = None;
                 self.pins.clear();
                 self.chat_pins.clear();
                 self.account_privacy = crate::privacy::Snapshot::default();
@@ -7392,6 +7408,22 @@ impl App {
     /// account on screen has one: a hidden account's remembered chat is not
     /// being read. Sent only when it changes, so it can run every frame and
     /// follow every way a chat opens, closes or disappears.
+    /// Tells each account's worker this fork's extras from its settings,
+    /// when they change.
+    fn sync_extras(&mut self) {
+        for account in &mut self.accounts {
+            let wanted = crate::backend::Extras {
+                sticker_commands: account.settings.sticker_commands,
+                commands_from_others: account.settings.sticker_commands_from_others,
+                keep_hidden: account.settings.keep_hidden_messages,
+            };
+            if account.extras_sent != Some(wanted) {
+                account.backend.send(Command::SetExtras(wanted));
+                account.extras_sent = Some(wanted);
+            }
+        }
+    }
+
     fn sync_prefetch(&mut self) {
         let active = self.active;
         for (index, account) in self.accounts.iter_mut().enumerate() {
@@ -10846,6 +10878,7 @@ impl App {
         self.apply_actions(ctx);
         self.sync_chat_export_permission();
         self.sync_prefetch();
+        self.sync_extras();
         self.hold_media();
         self.follow_receipts();
         self.sync_badge();

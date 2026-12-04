@@ -50,6 +50,7 @@ mod device_store;
 mod disappearing;
 mod download_folders;
 mod early_events;
+pub(super) mod extras;
 use early_events::WaitingReaction;
 mod favorite_chats;
 mod group_admin;
@@ -1049,6 +1050,8 @@ pub async fn run(
         syncing: false,
         sync_deadline: None,
         phone_upload: None,
+        history_watch: extras::HistoryWatch::default(),
+        extras: extras::Extras::default(),
         group_info_requested: HashSet::new(),
         leave_generation: HashMap::new(),
         subject_generation: HashMap::new(),
@@ -1613,6 +1616,10 @@ struct Worker {
     /// in the middle of that upload, the phone dropped it and told its owner
     /// the sync with this device was interrupted.
     phone_upload: Option<Instant>,
+    /// What the phone's history upload did, for Settings' check.
+    history_watch: extras::HistoryWatch,
+    /// This fork's extra behaviours, from the account's settings.
+    extras: extras::Extras,
     /// Groups queued or already requested. Queries are rate-limited.
     group_info_requested: HashSet<String>,
     /// Pending group metadata queue.
@@ -2217,6 +2224,9 @@ impl Worker {
     /// Marks a message deleted for everyone and removes the cached files
     /// only it used; false when the archive has no such message.
     fn revoke_here(&self, chat: &str, id: &str) -> bool {
+        if self.keep_revoked(chat, id) {
+            return false;
+        }
         let files = self
             .archive
             .files_only_in(&[chat.to_owned()], id)
@@ -2626,8 +2636,15 @@ impl Worker {
     /// Whether the phone is still uploading its initial history: a chunk
     /// below 100% arrived within [`UPLOAD_PATIENCE`].
     fn phone_uploading(&self) -> bool {
+        // Once the phone said 100%, a short quiet spell means it is done;
+        // before that it may pause for minutes between chunks.
+        let patience = if self.history_watch.complete() {
+            extras::UPLOAD_SETTLE
+        } else {
+            UPLOAD_PATIENCE
+        };
         self.phone_upload
-            .is_some_and(|last| last.elapsed() < UPLOAD_PATIENCE)
+            .is_some_and(|last| last.elapsed() < patience)
     }
 
     fn set_syncing(&mut self, syncing: bool) {
@@ -5542,6 +5559,13 @@ impl Worker {
         let Some(mut content) = classify(message) else {
             return;
         };
+        let kept_once = match self.unwrap_view_once(message, &content) {
+            Some(media) => {
+                content = media;
+                true
+            }
+            None => false,
+        };
         if let Content::PhoneOnly { live_location, .. } = &mut content
             && info.media_type == Some(EncMediaType::LiveLocation)
         {
@@ -5597,6 +5621,17 @@ impl Worker {
                 Err(_) => false,
             };
         let id = row.id.clone();
+        let fresh = matches!(self.archive.message(&chat, &id), Ok(None));
+        let command = (fresh && self.extras.sticker_commands).then(|| {
+            (
+                row.content.clone(),
+                row.quoted
+                    .as_ref()
+                    .filter(|quoted| quoted.chat.is_none())
+                    .map(|quoted| quoted.id.clone()),
+                row.timestamp,
+            )
+        });
         self.archive_list_message(
             list,
             row,
@@ -5604,6 +5639,12 @@ impl Worker {
             push_name.as_deref(),
             poll_baseline,
         );
+        if kept_once {
+            self.keep_view_once(&chat, &id);
+        }
+        if let Some((content, quoted, timestamp)) = command {
+            self.run_chat_command(&chat, &id, from_me, timestamp, &content, quoted.as_deref());
+        }
         if sent_elsewhere {
             self.settle_early_receipts(&chat, &id);
         }
@@ -6445,12 +6486,19 @@ impl Worker {
         // Background chunks are filed like any other but leave the banner, and
         // a history sync already running, as they were.
         let history = !on_demand && loads_chat_history(lazy.sync_type());
+        // Every chunk of the phone's own upload counts, not only chat
+        // history: an iPhone keeps sending status, push-name and full-history
+        // chunks after it reports 100%, and a request for older messages in
+        // between made it give up and tell its owner the sync was interrupted.
+        if !on_demand {
+            self.phone_upload = Some(Instant::now());
+            self.history_watch.chunk(lazy.progress());
+        }
         if history {
             self.sync_deadline = Some(Instant::now() + SYNC_QUIET);
             self.set_syncing(true);
             if let Some(progress) = lazy.progress() {
                 self.emit(Event::SyncProgress(progress.min(100)));
-                self.phone_upload = (progress < 100).then(Instant::now);
             }
         }
         let compressed = lazy.compressed_bytes().clone();
@@ -6489,12 +6537,16 @@ impl Worker {
                 }
             }
             Ok(Err(error)) => {
+                self.history_watch.failed += 1;
                 log::warn!("a history chunk could not be read");
                 self.emit(Event::Error(format!(
                     "Could not read part of the chat history: {error}"
                 )));
             }
-            Err(_error) => log::warn!("history parsing worker failed"),
+            Err(_error) => {
+                self.history_watch.failed += 1;
+                log::warn!("history parsing worker failed");
+            }
         }
         if history && lazy.progress().is_some_and(|progress| progress >= 100) {
             self.sync_deadline = Some(Instant::now() + Duration::from_secs(3));
@@ -7222,6 +7274,7 @@ impl Worker {
             return false;
         }
         if !explicit && self.phone_uploading() {
+            self.history_watch.held += 1;
             // The phone is still sending its first history, which is likely
             // to bring this chat's messages anyway. Only a request the reader
             // made goes out now.
@@ -7596,7 +7649,14 @@ impl Worker {
                 mentions,
                 preview,
             } => {
+                let typed = self
+                    .extras
+                    .sticker_commands
+                    .then(|| (chat.clone(), text.clone(), quoting.clone()));
                 self.send_text(chat, text, quoting, mentions, preview);
+                if let Some((chat, text, quoting)) = typed {
+                    self.run_typed_command(&chat, &text, quoting.as_ref());
+                }
             }
             Command::Automation(request) => self.automation(request),
             Command::FetchLinkPreview { url } => self.fetch_link_preview(url),
@@ -7732,6 +7792,17 @@ impl Worker {
             Command::ReloadHistory { chat, message } => self.reload_history(chat, message),
             Command::SetHistoryPrefetch { on, focused } => {
                 self.prefetch.configure(on, focused);
+            }
+            Command::SetExtras(extras) => self.set_extras(extras),
+            Command::CheckHistorySync => self.report_history_sync(),
+            Command::SendCommandSticker {
+                chat,
+                sticker,
+                sound,
+                quoting,
+            } => self.send_command_sticker(chat, sticker, sound, quoting),
+            Command::KeptDownloaded { chat, id } => {
+                self.emit_message(&chat, &id);
             }
             Command::LoadUntil { chat, id, before } => self.load_until(chat, id, before),
             Command::SearchMessages { query } => self.search_messages(query),
@@ -10611,6 +10682,7 @@ impl Worker {
         }
         if before.is_none() {
             self.emit_pins(&chat);
+            self.emit_kept(&chat);
         }
         if before.is_none() && ChatKind::from_id(&chat) == ChatKind::Group {
             // Force group metadata when opening a group.
@@ -12325,6 +12397,13 @@ impl Worker {
 
     /// Sends a played receipt for an incoming voice message.
     fn mark_played(&mut self, chat: ChatId, message: String, sender: String) {
+        // A view-once message kept here stays unopened for its sender.
+        if matches!(
+            self.archive.kept(&chat, &message),
+            Ok(Some(crate::model::Kept::ViewOnce))
+        ) {
+            return;
+        }
         let (Some(client), Some(jid)) = (self.client.clone(), Self::jid_of(&chat)) else {
             return;
         };
@@ -12496,7 +12575,12 @@ impl Worker {
         let expiration = self.apply_ephemeral(&chat, &mut message);
         let raw = attachment_archive_raw(&message);
         let id = row.id.clone();
+        let command = (self.extras.sticker_commands && row.from_me)
+            .then(|| (row.content.clone(), row.timestamp));
         self.store_message(row, Some(raw), None);
+        if let Some((content, timestamp)) = command {
+            self.run_chat_command(&chat, &id, true, timestamp, &content, None);
+        }
         tokio::spawn(send_outgoing(
             client,
             self.commands.clone(),
@@ -21062,6 +21146,8 @@ mod receipt_tests {
             syncing: false,
             sync_deadline: None,
             phone_upload: None,
+            history_watch: extras::HistoryWatch::default(),
+            extras: extras::Extras::default(),
             group_info_requested: HashSet::new(),
             leave_generation: HashMap::new(),
             subject_generation: HashMap::new(),

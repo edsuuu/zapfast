@@ -479,6 +479,7 @@ fn sections(app: &App) -> Vec<Section> {
             }
         },
     );
+    fork_rows(app, &mut chats);
     chats.row(
         translated(locale, "Locked chats code"),
         translated(
@@ -1704,6 +1705,124 @@ fn claude_code_row(app: &App, section: &mut Section) {
             }
         },
     );
+}
+
+/// This fork's settings: chat sticker commands, keeping deleted and
+/// view-once messages, and the history sync check.
+fn fork_rows(app: &App, chats: &mut Section) {
+    let locale = app.locale;
+    chats.account_toggle(
+        translated(locale, "Sticker commands"),
+        translated(
+            locale,
+            "!sticker on a photo or video answers with its sticker, !sticker-audio with an animated sticker that plays the video's sound, and !help lists them. Only your own messages run them.",
+        ),
+        |settings| &mut settings.sticker_commands,
+    );
+    if app.account().settings.sticker_commands {
+        chats.account_toggle(
+            translated(locale, "Anyone can use the sticker commands"),
+            translated(
+                locale,
+                "Others in your chats and groups can run them too, and your account answers them.",
+            ),
+            |settings| &mut settings.sticker_commands_from_others,
+        );
+    }
+    chats.account_toggle(
+        translated(locale, "Keep deleted and view-once messages"),
+        translated(
+            locale,
+            "A message its sender deletes stays, marked Deleted, and view-once photos, videos and audio stay to see any time, marked View once. Only what WhatsApp sent this computer can be kept.",
+        ),
+        |settings| &mut settings.keep_hidden_messages,
+    );
+    let description = match &app.account().sync_report {
+        None => translated(
+            locale,
+            "Shows what the phone's history upload to this computer did, to tell why it says the sync was interrupted.",
+        ),
+        Some(report) => sync_report_text(locale, report),
+    };
+    chats.row(
+        translated(locale, "Check history sync"),
+        description,
+        move |ui, app| {
+            let palette = app.palette;
+            let label = crate::i18n::gettext(locale, "Check");
+            if theme::pill_button(ui, &palette, &label, false).clicked() {
+                app.account_mut()
+                    .backend
+                    .send(crate::backend::Command::CheckHistorySync);
+            }
+        },
+    );
+}
+
+/// The history sync check's answer in words.
+fn sync_report_text(locale: Locale, report: &crate::model::SyncReport) -> Text {
+    let fill = |source: &'static str, pairs: &[(&str, String)]| {
+        let mut text = crate::i18n::gettext(locale, source).into_owned();
+        for (key, value) in pairs {
+            text = text.replace(key, value);
+        }
+        text
+    };
+    let mut lines = Vec::new();
+    if !report.connected {
+        lines.push(fill("Not connected to WhatsApp now.", &[]));
+    }
+    if report.chunks == 0 {
+        lines.push(fill(
+            "The phone sent no history since ZapFast connected. If it says the sync was interrupted, open WhatsApp on the phone and keep it open with ZapFast connected.",
+            &[],
+        ));
+    } else {
+        let progress = report
+            .progress
+            .map_or_else(|| "?".to_owned(), |progress| progress.to_string());
+        let ago = report.last_chunk_secs.map_or_else(
+            || "?".to_owned(),
+            |secs| crate::util::duration(secs.min(u64::from(u32::MAX)) as u32),
+        );
+        lines.push(fill(
+            "The phone sent {chunks} history parts, up to {progress}%; the last one {ago} ago.",
+            &[
+                ("{chunks}", report.chunks.to_string()),
+                ("{progress}", progress),
+                ("{ago}", ago),
+            ],
+        ));
+        if report.failed > 0 {
+            lines.push(fill(
+                "{failed} parts could not be read here; the phone may say the sync was interrupted.",
+                &[("{failed}", report.failed.to_string())],
+            ));
+        }
+        if report.holding {
+            lines.push(fill(
+                "Still receiving: ZapFast waits before asking the phone for anything, so it is not interrupted. Keep WhatsApp open on the phone.",
+                &[],
+            ));
+        } else if report.progress.is_some_and(|progress| progress >= 100) {
+            lines.push(fill(
+                "The upload finished. A warning on the phone now is about an earlier attempt.",
+                &[],
+            ));
+        } else {
+            lines.push(fill(
+                "The phone stopped sending before 100%. Open WhatsApp on the phone with ZapFast connected so it resumes.",
+                &[],
+            ));
+        }
+        if report.held > 0 {
+            lines.push(fill(
+                "{held} automatic requests waited for the upload instead of interrupting it.",
+                &[("{held}", report.held.to_string())],
+            ));
+        }
+    }
+    Text::from(lines.join(" "))
 }
 
 /// A titled group of settings on a rounded card.

@@ -95,6 +95,110 @@ fn encode_at(sticker: &image::RgbaImage, quality: f32) -> Result<Vec<u8>, String
     Ok(bytes)
 }
 
+/// WhatsApp rejects animated stickers larger than this.
+const ANIMATED_LIMIT: usize = 500 * 1024;
+
+/// A picture shrunk whole into the sticker square, the rest see-through, as
+/// sticker bots make them: nothing of it is cropped away.
+fn fit(picture: &image::RgbaImage) -> image::RgbaImage {
+    let (width, height) = picture.dimensions();
+    let scale = f64::from(SIDE) / f64::from(width.max(height).max(1));
+    let fitted_width = ((f64::from(width) * scale).round() as u32).clamp(1, SIDE);
+    let fitted_height = ((f64::from(height) * scale).round() as u32).clamp(1, SIDE);
+    let resized = image::imageops::resize(
+        picture,
+        fitted_width,
+        fitted_height,
+        image::imageops::FilterType::Lanczos3,
+    );
+    let mut square = image::RgbaImage::new(SIDE, SIDE);
+    image::imageops::overlay(
+        &mut square,
+        &resized,
+        i64::from((SIDE - fitted_width) / 2),
+        i64::from((SIDE - fitted_height) / 2),
+    );
+    square
+}
+
+fn with_meta(webp: Vec<u8>) -> Vec<u8> {
+    let info = crate::sticker_meta::StickerInfo {
+        pack_id: "zapfast".to_owned(),
+        pack_name: "ZapFast".to_owned(),
+        ..Default::default()
+    };
+    crate::sticker_meta::write(&webp, &info).unwrap_or(webp)
+}
+
+/// A still sticker of the whole picture, for the `!sticker` chat command.
+pub fn fitted(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let picture = image::load_from_memory(bytes)
+        .map_err(|error| format!("This picture could not be read: {error}"))?
+        .to_rgba8();
+    Ok(with_meta(encode(&fit(&picture))?))
+}
+
+/// An animated sticker from a video's frames and the times they show,
+/// lowering quality and then frame rate until it fits WhatsApp's limit.
+pub fn animated(frames: &[(std::time::Duration, image::RgbaImage)]) -> Result<Vec<u8>, String> {
+    use webp_animation::prelude::*;
+    if frames.is_empty() {
+        return Err("The video has no frames".to_owned());
+    }
+    let squares: Vec<(i32, image::RgbaImage)> = frames
+        .iter()
+        .map(|(at, frame)| (at.as_millis() as i32, fit(frame)))
+        .collect();
+    let end = |kept: &[&(i32, image::RgbaImage)]| {
+        let last = kept.last().map_or(0, |(at, _)| *at);
+        let step = if kept.len() > 1 {
+            (last - kept[0].0) / (kept.len() as i32 - 1)
+        } else {
+            100
+        };
+        last + step.max(40)
+    };
+    let mut smallest = Vec::new();
+    for stride in [1usize, 2, 3, 4] {
+        let kept: Vec<&(i32, image::RgbaImage)> = squares.iter().step_by(stride).collect();
+        let first = kept[0].0;
+        for quality in [60.0, 45.0, 30.0, 20.0] {
+            let mut encoder = Encoder::new_with_options(
+                (SIDE, SIDE),
+                EncoderOptions {
+                    encoding_config: Some(EncodingConfig {
+                        quality,
+                        encoding_type: EncodingType::Lossy(LossyEncodingConfig::default()),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )
+            .map_err(|error| format!("Could not start the animated sticker: {error:?}"))?;
+            for (at, frame) in &kept {
+                encoder
+                    .add_frame(frame.as_raw(), at - first)
+                    .map_err(|error| format!("Could not encode the animated sticker: {error:?}"))?;
+            }
+            let webp = encoder
+                .finalize(end(&kept) - first)
+                .map_err(|error| format!("Could not finish the animated sticker: {error:?}"))?
+                .to_vec();
+            if webp.len() <= ANIMATED_LIMIT {
+                return Ok(with_meta(webp));
+            }
+            if smallest.is_empty() || webp.len() < smallest.len() {
+                smallest = webp;
+            }
+        }
+    }
+    if smallest.len() <= ANIMATED_LIMIT * 2 {
+        // WhatsApp may still take it; a sticker slightly over is better than none.
+        return Ok(with_meta(smallest));
+    }
+    Err("The video is too detailed for a sticker; try a shorter one".to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,5 +249,41 @@ mod tests {
         assert_eq!(corner[3], 255);
         assert!(corner[0] > 240 && corner[1] > 240 && corner[2] > 240);
         assert!(!inspect(&png(8, 8, false)).expect("reads").2);
+    }
+
+    #[test]
+    fn a_whole_picture_fits_the_command_sticker_with_see_through_margins() {
+        let source = png(800, 400, false);
+        let sticker = fitted(&source).expect("makes");
+        assert!(sticker.len() <= LIMIT);
+        let picture = image::load_from_memory(&sticker)
+            .expect("decodes")
+            .to_rgba8();
+        assert_eq!(picture.dimensions(), (SIDE, SIDE));
+        assert!(
+            picture.get_pixel(256, 10)[3] < 16,
+            "the margin above is clear"
+        );
+        assert!(picture.get_pixel(256, 256)[3] > 240, "the picture is whole");
+    }
+
+    #[test]
+    fn video_frames_become_an_animated_sticker_under_the_limit() {
+        let frames: Vec<_> = (0..20u32)
+            .map(|index| {
+                (
+                    std::time::Duration::from_millis(u64::from(index) * 100),
+                    image::RgbaImage::from_fn(320, 240, |x, y| {
+                        image::Rgba([(x + index * 10) as u8, y as u8, 90, 255])
+                    }),
+                )
+            })
+            .collect();
+        let sticker = animated(&frames).expect("makes");
+        assert!(sticker.len() <= ANIMATED_LIMIT);
+        let decoder =
+            image::codecs::webp::WebPDecoder::new(std::io::Cursor::new(&sticker)).expect("webp");
+        assert!(decoder.has_animation());
+        assert_eq!(image::ImageDecoder::dimensions(&decoder), (SIDE, SIDE));
     }
 }

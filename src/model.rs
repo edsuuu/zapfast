@@ -1006,6 +1006,53 @@ impl CallStatus {
     }
 }
 
+/// Why this fork kept a message the phone would have hidden.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kept {
+    /// Its sender deleted it for everyone; this device kept what it said.
+    Deleted,
+    /// It was sent to be viewed once; this device kept it to view any time.
+    ViewOnce,
+}
+
+impl Kept {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Deleted => "deleted",
+            Self::ViewOnce => "view_once",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "deleted" => Some(Self::Deleted),
+            "view_once" => Some(Self::ViewOnce),
+            _ => None,
+        }
+    }
+}
+
+/// What the phone's history upload to this device did, as Settings shows it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SyncReport {
+    /// History chunks the phone sent since this link connected, on-demand
+    /// answers left out.
+    pub chunks: u32,
+    /// The last progress the phone reported, 0 to 100.
+    pub progress: Option<u32>,
+    /// Seconds since the phone's last chunk.
+    pub last_chunk_secs: Option<u64>,
+    /// Whether automatic requests to the phone are on hold for its upload.
+    pub holding: bool,
+    /// Automatic requests held back while the phone uploaded.
+    pub held: u32,
+    /// Chunks this device could not read.
+    pub failed: u32,
+    /// Whether the link is connected now.
+    pub connected: bool,
+}
+
 /// The kind of media a view-once message holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -3967,3 +3967,79 @@ msgstr ""
 #: src/ui/settings.rs
 msgid "Copy command"
 msgstr ""
+
+#: src/ui/settings.rs
+msgid "Sticker commands"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "!sticker on a photo or video answers with its sticker, !sticker-audio with an animated sticker that plays the video's sound, and !help lists them. Only your own messages run them."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Anyone can use the sticker commands"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Others in your chats and groups can run them too, and your account answers them."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Keep deleted and view-once messages"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "A message its sender deletes stays, marked Deleted, and view-once photos, videos and audio stay to see any time, marked View once. Only what WhatsApp sent this computer can be kept."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Shows what the phone's history upload to this computer did, to tell why it says the sync was interrupted."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Check history sync"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Check"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Not connected to WhatsApp now."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "The phone sent no history since ZapFast connected. If it says the sync was interrupted, open WhatsApp on the phone and keep it open with ZapFast connected."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "The phone sent {chunks} history parts, up to {progress}%; the last one {ago} ago."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "{failed} parts could not be read here; the phone may say the sync was interrupted."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Still receiving: ZapFast waits before asking the phone for anything, so it is not interrupted. Keep WhatsApp open on the phone."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "The upload finished. A warning on the phone now is about an earlier attempt."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "The phone stopped sending before 100%. Open WhatsApp on the phone with ZapFast connected so it resumes."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "{held} automatic requests waited for the upload instead of interrupting it."
+msgstr ""
+
+#: src/ui/conversation.rs
+msgid "Deleted by the sender"
+msgstr ""
+
+#: src/ui/conversation.rs
+msgid "View once, kept here"
+msgstr ""

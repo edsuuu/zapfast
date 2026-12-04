@@ -4219,3 +4219,79 @@ msgstr "Instalar"
 #: src/ui/settings.rs
 msgid "Copy command"
 msgstr "Copiar comando"
+
+#: src/ui/settings.rs
+msgid "Sticker commands"
+msgstr "Comandos de figurinha"
+
+#: src/ui/settings.rs
+msgid "!sticker on a photo or video answers with its sticker, !sticker-audio with an animated sticker that plays the video's sound, and !help lists them. Only your own messages run them."
+msgstr "!sticker numa foto ou vídeo responde com a figurinha dela, !sticker-audio com uma figurinha animada que toca o som do vídeo, e !help lista os comandos. Só as suas mensagens rodam os comandos."
+
+#: src/ui/settings.rs
+msgid "Anyone can use the sticker commands"
+msgstr "Qualquer pessoa pode usar os comandos"
+
+#: src/ui/settings.rs
+msgid "Others in your chats and groups can run them too, and your account answers them."
+msgstr "Outras pessoas nas suas conversas e grupos também podem rodar os comandos, e a sua conta responde."
+
+#: src/ui/settings.rs
+msgid "Keep deleted and view-once messages"
+msgstr "Manter mensagens apagadas e de visualização única"
+
+#: src/ui/settings.rs
+msgid "A message its sender deletes stays, marked Deleted, and view-once photos, videos and audio stay to see any time, marked View once. Only what WhatsApp sent this computer can be kept."
+msgstr "A mensagem que o remetente apagar continua aqui, marcada como apagada, e fotos, vídeos e áudios de visualização única ficam para ver quantas vezes quiser, marcados como visualização única. Só dá para manter o que o WhatsApp enviou a este computador."
+
+#: src/ui/settings.rs
+msgid "Shows what the phone's history upload to this computer did, to tell why it says the sync was interrupted."
+msgstr "Mostra o que o envio de histórico do celular para este computador fez, para entender por que ele diz que a sincronização foi interrompida."
+
+#: src/ui/settings.rs
+msgid "Check history sync"
+msgstr "Verificar sincronização do histórico"
+
+#: src/ui/settings.rs
+msgid "Check"
+msgstr "Verificar"
+
+#: src/ui/settings.rs
+msgid "Not connected to WhatsApp now."
+msgstr "Sem conexão com o WhatsApp agora."
+
+#: src/ui/settings.rs
+msgid "The phone sent no history since ZapFast connected. If it says the sync was interrupted, open WhatsApp on the phone and keep it open with ZapFast connected."
+msgstr "O celular não enviou histórico desde que o ZapFast conectou. Se ele disser que a sincronização foi interrompida, abra o WhatsApp no celular e deixe aberto com o ZapFast conectado."
+
+#: src/ui/settings.rs
+msgid "The phone sent {chunks} history parts, up to {progress}%; the last one {ago} ago."
+msgstr "O celular enviou {chunks} partes do histórico, até {progress}%; a última há {ago}."
+
+#: src/ui/settings.rs
+msgid "{failed} parts could not be read here; the phone may say the sync was interrupted."
+msgstr "{failed} partes não puderam ser lidas aqui; o celular pode dizer que a sincronização foi interrompida."
+
+#: src/ui/settings.rs
+msgid "Still receiving: ZapFast waits before asking the phone for anything, so it is not interrupted. Keep WhatsApp open on the phone."
+msgstr "Ainda recebendo: o ZapFast espera antes de pedir qualquer coisa ao celular, para não interromper. Deixe o WhatsApp aberto no celular."
+
+#: src/ui/settings.rs
+msgid "The upload finished. A warning on the phone now is about an earlier attempt."
+msgstr "O envio terminou. Um aviso no celular agora é de uma tentativa anterior."
+
+#: src/ui/settings.rs
+msgid "The phone stopped sending before 100%. Open WhatsApp on the phone with ZapFast connected so it resumes."
+msgstr "O celular parou de enviar antes de 100%. Abra o WhatsApp no celular com o ZapFast conectado para ele continuar."
+
+#: src/ui/settings.rs
+msgid "{held} automatic requests waited for the upload instead of interrupting it."
+msgstr "{held} pedidos automáticos esperaram o envio em vez de interrompê-lo."
+
+#: src/ui/conversation.rs
+msgid "Deleted by the sender"
+msgstr "Apagada pelo remetente"
+
+#: src/ui/conversation.rs
+msgid "View once, kept here"
+msgstr "Visualização única, mantida aqui"

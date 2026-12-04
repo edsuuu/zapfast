@@ -1518,6 +1518,123 @@ fn rgb(y: i32, u: i32, v: i32) -> egui::Color32 {
     )
 }
 
+/// The first `limit` of an MP4's H.264 picture, as upright frames no larger
+/// than `side` on their longest side, at most `fps` a second, each with the
+/// time it shows. Used to turn a video into an animated sticker.
+pub(crate) fn sticker_frames(
+    path: &Path,
+    limit: Duration,
+    side: u32,
+    fps: u32,
+) -> Result<Vec<(Duration, ColorImage)>, String> {
+    let file = std::fs::File::open(path).map_err(|error| error.to_string())?;
+    let size = file.metadata().map_err(|error| error.to_string())?.len();
+    let mut mp4 = mp4::Mp4Reader::read_header(std::io::BufReader::new(file), size)
+        .map_err(|error| format!("not a readable MP4: {error}"))?;
+    let (track_id, count, timeline, sps, pps, turns) = {
+        let track = mp4
+            .tracks()
+            .values()
+            .find(|track| track.track_type().ok() == Some(mp4::TrackType::Video))
+            .ok_or("no video track")?;
+        if track.media_type().ok() != Some(mp4::MediaType::H264) {
+            return Err("only H.264 videos can become stickers".to_owned());
+        }
+        (
+            track.track_id(),
+            track.sample_count(),
+            Timeline::of(track),
+            track
+                .sequence_parameter_set()
+                .map_err(|error| error.to_string())?
+                .to_vec(),
+            track
+                .picture_parameter_set()
+                .map_err(|error| error.to_string())?
+                .to_vec(),
+            {
+                let matrix = &track.trak.tkhd.matrix;
+                quarter_turns(matrix.a, matrix.b, matrix.c, matrix.d)
+            },
+        )
+    };
+    let mut decoder = openh264::decoder::Decoder::with_api_config(
+        openh264::OpenH264API::from_source(),
+        openh264::decoder::DecoderConfig::new()
+            .flush_after_decode(openh264::decoder::Flush::NoFlush),
+    )
+    .map_err(|error| error.to_string())?;
+    let mut parameters = Vec::new();
+    crate::animation::push_annex_b(&mut parameters, &sps);
+    crate::animation::push_annex_b(&mut parameters, &pps);
+    let _ = decoder.decode(&parameters);
+    let step = Duration::from_secs(1) / fps.max(1);
+    let mut order = Reorder::default();
+    let mut frames: Vec<(Duration, ColorImage)> = Vec::new();
+    let mut due = Duration::ZERO;
+    let mut keep = |at: Duration, yuv: &openh264::decoder::DecodedYUV<'_>| -> bool {
+        if at > limit {
+            return false;
+        }
+        if at + step / 2 >= due
+            && let Some(image) = picture(yuv, turns, side)
+        {
+            frames.push((at, image));
+            due = at + step;
+        }
+        true
+    };
+    let mut done = false;
+    for sample_id in 1..=count {
+        let Ok(Some(sample)) = mp4.read_sample(track_id, sample_id) else {
+            break;
+        };
+        order.push(sample.start_time as i64 + i64::from(sample.rendering_offset));
+        let mut annex_b = Vec::with_capacity(sample.bytes.len() + 16);
+        crate::animation::avcc_to_annex_b(&mut annex_b, &sample.bytes);
+        if let Ok(Some(yuv)) = decoder.decode(&annex_b) {
+            let at = timeline.time(order.pop().unwrap_or_default());
+            if !keep(at, &yuv) {
+                done = true;
+                break;
+            }
+        }
+    }
+    if !done {
+        for yuv in &decoder
+            .flush_remaining()
+            .map_err(|error| error.to_string())?
+        {
+            let at = timeline.time(order.pop().unwrap_or_default());
+            if !keep(at, yuv) {
+                break;
+            }
+        }
+    }
+    frames.sort_by_key(|(at, _)| *at);
+    if frames.is_empty() {
+        return Err("the video has no picture this device can read".to_owned());
+    }
+    Ok(frames)
+}
+
+/// The first `limit` of an MP4's AAC sound, interleaved, with its channel
+/// count and sampling rate. `Ok(None)` when the video has no sound track.
+pub(crate) fn sticker_sound(
+    path: &Path,
+    limit: Duration,
+) -> Result<Option<(Vec<f32>, u16, u32)>, String> {
+    if sound_codec(path).is_none() {
+        return Ok(None);
+    }
+    let mut track = AacTrack::open(path, Duration::ZERO)?;
+    let channels = track.channels.get();
+    let rate = track.rate.get();
+    let most = (limit.as_secs_f64() * f64::from(rate)) as usize * usize::from(channels);
+    let samples: Vec<f32> = track.by_ref().take(most).collect();
+    Ok(Some((samples, channels, rate)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
