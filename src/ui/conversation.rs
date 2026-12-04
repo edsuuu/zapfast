@@ -1051,7 +1051,7 @@ pub(crate) fn header_row_id() -> egui::Id {
 /// Where the name glass was last laid out, for layout tests.
 #[cfg(any(test, feature = "demo"))]
 pub(crate) fn name_pill_id() -> egui::Id {
-    egui::Id::new("conversation-name-pill")
+    egui::Id::unique("conversation-name-pill")
 }
 
 /// Chat-header subtitle.

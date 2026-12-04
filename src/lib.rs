@@ -22,10 +22,10 @@ pub mod call_diag;
 pub mod call_tones;
 pub mod calls;
 pub mod camera;
+pub mod caret;
 pub mod claude_code;
 #[cfg(target_os = "linux")]
 pub mod clipboard;
-pub mod caret;
 #[cfg(any(test, feature = "demo"))]
 pub mod demo;
 pub mod diagnostics;

@@ -321,7 +321,7 @@ mod tests {
     /// Draws a focused text field at `time` with the composer's idle pause
     /// and returns how long egui asks to wait before the next frame.
     fn field_frame(ctx: &egui::Context, time: f64, input: bool) -> std::time::Duration {
-        let field = egui::Id::new("caret-field");
+        let field = egui::Id::unique("caret-field");
         ctx.memory_mut(|memory| memory.request_focus(field));
         let mut text = String::new();
         let mut output = ctx.run_ui(

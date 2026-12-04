@@ -402,7 +402,8 @@ impl App {
         if cfg!(test) {
             return false;
         }
-        crate::proxy::for_whatsapp().is_some()
+        // A proxy set but unusable still means the call would go around it.
+        !matches!(crate::proxy::for_whatsapp(), Ok(None))
     }
 
     fn place_call(&mut self, chat: ChatId, video: bool) {

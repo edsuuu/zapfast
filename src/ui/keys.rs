@@ -343,8 +343,11 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
     // only leaves it, and the next Escape does what it otherwise would. egui
     // has let go of the field already, for an Escape it does not filter.
     let field_before_escape = app.settings.keyboard_hints
-        && focus_before_escape(ctx)
-            .is_some_and(|id| LEFT_BY_ESCAPE.iter().any(|name| egui::Id::new(name) == id));
+        && focus_before_escape(ctx).is_some_and(|id| {
+            LEFT_BY_ESCAPE
+                .iter()
+                .any(|name| egui::Id::unique(name) == id)
+        });
     let escape = (!menu_open || app.reaction_target.is_some())
         && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
     let mut left_field = false;
@@ -2226,7 +2229,7 @@ mod tests {
                 handle(app, ui.ctx());
                 let mut text = String::new();
                 let response =
-                    ui.add(egui::TextEdit::singleline(&mut text).id(egui::Id::new(field)));
+                    ui.add(egui::TextEdit::singleline(&mut text).id(egui::Id::unique(field)));
                 if field != "composer-text" && ui.memory(|memory| memory.focused().is_none()) {
                     response.request_focus();
                 }
@@ -2260,7 +2263,7 @@ mod tests {
         app.page = Page::Chats;
         app.open_chat = Some("fixture".into());
         let ctx = egui::Context::default();
-        ctx.memory_mut(|memory| memory.request_focus(egui::Id::new("composer-text")));
+        ctx.memory_mut(|memory| memory.request_focus(egui::Id::unique("composer-text")));
         pass_over_a_field(&mut app, &ctx, Vec::new());
         pass_over_a_field(&mut app, &ctx, Vec::new());
         assert!(ctx.text_edit_focused());
@@ -2305,7 +2308,7 @@ mod tests {
         let field = "contact-first";
         pass_over(&mut app, &ctx, field, Vec::new());
         pass_over(&mut app, &ctx, field, Vec::new());
-        assert!(ctx.memory(|memory| memory.has_focus(egui::Id::new(field))));
+        assert!(ctx.memory(|memory| memory.has_focus(egui::Id::unique(field))));
         pass_over(&mut app, &ctx, field, vec![key_event(Key::Escape)]);
         assert!(matches!(app.actions.as_slice(), [Action::CloseChat]));
     }

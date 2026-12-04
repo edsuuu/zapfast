@@ -43,11 +43,11 @@ struct Session {
 }
 
 fn session_id() -> Id {
-    Id::new("keyboard-hints")
+    Id::unique("keyboard-hints")
 }
 
 fn click_id() -> Id {
-    Id::new("keyboard-hint-click")
+    Id::unique("keyboard-hint-click")
 }
 
 /// Whether the labels are on screen.
