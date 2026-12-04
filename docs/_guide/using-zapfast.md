@@ -774,6 +774,10 @@ the clipboard is only available while the window is open.
 
 ## Chats
 
+While you scroll, the first visible message's date briefly stays at the top
+of the conversation. In the Messages themes it sits below the header's blur,
+so the date remains readable.
+
 In a direct chat, someone without a saved contact or profile name can appear
 as their phone number. In group messages, the number-only fallback is masked,
 for example `+233∙∙∙∙∙∙42`.
