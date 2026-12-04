@@ -54,6 +54,15 @@ jobs:
         shell: bash
         run: rustup show active-toolchain
       - run: cargo build --locked --release --target ${{ env.TARGET }}
+        # Keep both Windows packages usable without an administrator-installed
+        # VC redistributable. --target keeps this flag off host proc macros.
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+      - name: Check Windows runtime dependencies
+        shell: pwsh
+        run: |
+          ./packaging/windows/test-runtime-check.ps1
+          ./packaging/windows/check-runtime.ps1 -Binary target/${{ env.TARGET }}/release/zapfast.exe
       - name: Portable zip
         shell: bash
         run: |
