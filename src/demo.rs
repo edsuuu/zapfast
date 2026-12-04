@@ -15467,10 +15467,13 @@ mod tests {
                 },
             );
         }
+        // The chat list's preview may show the same name on one line beside
+        // its icon; the bubble's is the one that may wrap.
         let galley = |name: &str| {
             drawn
                 .iter()
-                .find(|galley| galley.text() == name)
+                .filter(|galley| galley.text() == name)
+                .max_by_key(|galley| galley.rows.len())
                 .cloned()
                 .unwrap_or_else(|| panic!("{name:?} is not drawn"))
         };
