@@ -12,7 +12,7 @@ use egui::{Rect, Vec2};
 
 /// Where the factor lives in egui's memory, for the plugin to read.
 fn key() -> egui::Id {
-    egui::Id::new("zapfast-corner-roundness")
+    egui::Id::unique("zapfast-corner-roundness")
 }
 
 /// Sets how round corners are from now on: 0 square, 1 as each view draws

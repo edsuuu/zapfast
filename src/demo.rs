@@ -21971,7 +21971,7 @@ mod tests {
         render(&mut app, &ctx);
         ctx.data_mut(|data| {
             data.insert_temp(
-                egui::Id::new("fixture-clipboard-image"),
+                egui::Id::unique("fixture-clipboard-image"),
                 (2_usize, 2_usize, vec![200_u8; 16]),
             )
         });
