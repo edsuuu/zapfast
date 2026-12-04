@@ -24249,7 +24249,7 @@ mod tests {
             for _ in 0..3 {
                 frame_sized(&mut app, &ctx, 1180.0, Vec::new());
             }
-            ctx.memory_mut(|memory| memory.request_focus(egui::Id::new(field)));
+            ctx.memory_mut(|memory| memory.request_focus(egui::Id::unique(field)));
             frame_sized(&mut app, &ctx, 1180.0, Vec::new());
             let enter = egui::Event::Key {
                 key: egui::Key::Enter,

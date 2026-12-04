@@ -16844,11 +16844,6 @@ mod tests {
         );
     }
 
-    /// A short chat asks the phone by itself; only the reader scrolling to
-    /// the top makes a request theirs, so only then may a silent phone be
-    /// reported (#325). Scrolling up during an automatic request claims it
-    /// once rather than asking twice.
-
     /// Without Fetch older history, opening an empty chat or loading a
     /// short one does not ask the phone: each request makes an iPhone show a
     /// "Finished syncing" notification (#842). The reader still can.

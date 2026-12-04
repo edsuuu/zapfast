@@ -4379,3 +4379,111 @@ msgstr "Apagada pelo remetente"
 #: src/ui/conversation.rs
 msgid "View once, kept here"
 msgstr "Visualização única, mantida aqui"
+
+#: src/group_admin.rs
+msgid "Connect to WhatsApp to change your member tag."
+msgstr "Conecte-se ao WhatsApp para mudar sua tag de membro."
+
+#: src/group_admin.rs
+msgid "Could not confirm the member tag change with WhatsApp."
+msgstr "Não foi possível confirmar a mudança da tag de membro com o WhatsApp."
+
+#: src/group_admin.rs
+msgid "Member tags are unavailable in this group."
+msgstr "Tags de membro não estão disponíveis neste grupo."
+
+#: src/group_admin.rs
+msgid "Use up to 30 characters for a member tag, without links or checkmarks."
+msgstr "Use até 30 caracteres na tag de membro, sem links nem selos."
+
+#: src/group_admin.rs
+msgid "WhatsApp rejected the member tag change."
+msgstr "O WhatsApp recusou a mudança da tag de membro."
+
+#: src/ui/call.rs
+msgid "Choose a camera"
+msgstr "Escolher câmera"
+
+#: src/ui/call.rs
+msgid "Choose a microphone"
+msgstr "Escolher microfone"
+
+#: src/ui/call.rs
+msgid "Choose a speaker"
+msgstr "Escolher alto-falante"
+
+#: src/ui/call.rs
+msgid "Turn the speaker off"
+msgstr "Desligar o alto-falante"
+
+#: src/ui/call.rs
+msgid "Turn the speaker on"
+msgstr "Ligar o alto-falante"
+
+#: src/ui/chats.rs
+msgid "Mark all as read"
+msgstr "Marcar todas como lidas"
+
+#: src/ui/chats.rs
+msgid "Open chat with {number}"
+msgstr "Abrir conversa com {number}"
+
+#: src/ui/conversation.rs
+msgid "Copy"
+msgstr "Copiar"
+
+#: src/ui/conversation.rs
+msgid "Cut"
+msgstr "Recortar"
+
+#: src/ui/conversation.rs
+msgid "Paste"
+msgstr "Colar"
+
+#: src/ui/conversation.rs
+msgid "Select all"
+msgstr "Selecionar tudo"
+
+#: src/ui/dialogs.rs
+msgid "Add member tag"
+msgstr "Adicionar tag de membro"
+
+#: src/ui/dialogs.rs
+msgid "Edit member tag"
+msgstr "Editar tag de membro"
+
+#: src/ui/dialogs.rs
+msgid "Everyone in this group can see your tag."
+msgstr "Todos neste grupo podem ver a sua tag."
+
+#: src/ui/dialogs.rs
+msgid "Member tag"
+msgstr "Tag de membro"
+
+#: src/ui/dialogs.rs
+msgid "Remove tag"
+msgstr "Remover tag"
+
+#: src/ui/settings.rs
+msgid "Audio and video"
+msgstr "Áudio e vídeo"
+
+#: src/ui/settings.rs
+msgid "For video calls."
+msgstr "Para chamadas de vídeo."
+
+#: src/ui/settings.rs
+msgid "For voice messages and calls."
+msgstr "Para mensagens de voz e chamadas."
+
+#: src/ui/settings.rs
+msgid "For voice messages, videos, sounds and calls. A sound already playing finishes where it started."
+msgstr "Para mensagens de voz, vídeos, sons e chamadas. Um som que já está tocando termina onde começou."
+
+#: src/ui/settings.rs
+msgid "not connected"
+msgstr "não conectado"
+
+#: src/ui/conversation.rs
+msgid "Download all"
+msgstr "Baixar todos"

@@ -6810,14 +6810,8 @@ fn quote_block(
                     // it is yours or the whole message is already blurred.
                     let name_start = super::blur::mark(ui);
                     let name = if sender.detail.is_some() {
-                        let heading = sender_heading(
-                            ui,
-                            &sender,
-                            None,
-                            colours.name,
-                            colours.fill,
-                            &palette,
-                        );
+                        let heading =
+                            sender_heading(ui, &sender, None, colours.name, colours.fill, &palette);
                         let name = heading.name;
                         heading.paint_detail(ui, colours.text);
                         name
@@ -6826,12 +6820,7 @@ fn quote_block(
                             .rect
                     };
                     if super::blur::names() && !super::blur::messages() && !mine {
-                        super::blur::since(
-                            ui,
-                            name_start,
-                            name.expand(4.0),
-                            super::blur::RADIUS,
-                        );
+                        super::blur::since(ui, name_start, name.expand(4.0), super::blur::RADIUS);
                     }
                     if matches!(
                         message.content,

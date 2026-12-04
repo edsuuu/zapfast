@@ -4043,3 +4043,111 @@ msgstr ""
 #: src/ui/conversation.rs
 msgid "View once, kept here"
 msgstr ""
+
+#: src/group_admin.rs
+msgid "Connect to WhatsApp to change your member tag."
+msgstr ""
+
+#: src/group_admin.rs
+msgid "Could not confirm the member tag change with WhatsApp."
+msgstr ""
+
+#: src/group_admin.rs
+msgid "Member tags are unavailable in this group."
+msgstr ""
+
+#: src/group_admin.rs
+msgid "Use up to 30 characters for a member tag, without links or checkmarks."
+msgstr ""
+
+#: src/group_admin.rs
+msgid "WhatsApp rejected the member tag change."
+msgstr ""
+
+#: src/ui/call.rs
+msgid "Choose a camera"
+msgstr ""
+
+#: src/ui/call.rs
+msgid "Choose a microphone"
+msgstr ""
+
+#: src/ui/call.rs
+msgid "Choose a speaker"
+msgstr ""
+
+#: src/ui/call.rs
+msgid "Turn the speaker off"
+msgstr ""
+
+#: src/ui/call.rs
+msgid "Turn the speaker on"
+msgstr ""
+
+#: src/ui/chats.rs
+msgid "Mark all as read"
+msgstr ""
+
+#: src/ui/chats.rs
+msgid "Open chat with {number}"
+msgstr ""
+
+#: src/ui/conversation.rs
+msgid "Copy"
+msgstr ""
+
+#: src/ui/conversation.rs
+msgid "Cut"
+msgstr ""
+
+#: src/ui/conversation.rs
+msgid "Paste"
+msgstr ""
+
+#: src/ui/conversation.rs
+msgid "Select all"
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Add member tag"
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Edit member tag"
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Everyone in this group can see your tag."
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Member tag"
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Remove tag"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Audio and video"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "For video calls."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "For voice messages and calls."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "For voice messages, videos, sounds and calls. A sound already playing finishes where it started."
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "not connected"
+msgstr ""
+
+#: src/ui/conversation.rs
+msgid "Download all"
+msgstr ""
