@@ -786,7 +786,14 @@ mod tests {
     }
 
     async fn read_url(url: reqwest::Url, wait: Duration) -> String {
-        let response = reqwest::Client::new().get(url).send().await.unwrap();
+        let response = {
+            crate::proxy::https_ready();
+            reqwest::Client::new()
+        }
+        .get(url)
+        .send()
+        .await
+        .unwrap();
         let body = read_head(response, tokio::time::Instant::now() + wait).await;
         String::from_utf8(body).unwrap()
     }
@@ -830,7 +837,10 @@ mod tests {
         // Reading stops `PARSE_TIME` before this, 300 ms from now.
         let deadline = tokio::time::Instant::now() + PARSE_TIME + Duration::from_millis(300);
         let preview = preview_from(
-            &reqwest::Client::new(),
+            &{
+                crate::proxy::https_ready();
+                reqwest::Client::new()
+            },
             url.to_string(),
             url.clone(),
             deadline,
