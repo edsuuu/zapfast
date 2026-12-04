@@ -1,11 +1,20 @@
 name: Fork release
 
 # Publishes this fork's release from a v* tag on main: builds the .deb in
-# Debian 12 (packaging/deb/build-deb.sh), creates the GitHub release with the
-# notes in packaging/release-notes/<tag>.md, and rebuilds the signed apt
-# repository on gh-pages (packaging/deb/publish-apt.sh). The apt signing key
-# is the ZAPFAST_APT_SIGNING_KEY secret, an armored private key without a
-# passphrase. Run it again from the Actions tab to republish a tag.
+# Debian 12 (packaging/deb/build-deb.sh) and the Windows portable .zip and
+# .msi, signs checksums.txt for the self-updater, creates the GitHub release
+# with the notes in packaging/release-notes/<tag>.md, and rebuilds the signed
+# apt repository on gh-pages (packaging/deb/publish-apt.sh).
+#
+# Secrets:
+# - ZAPFAST_APT_SIGNING_KEY: the apt key, an armored private key without a
+#   passphrase.
+# - ZAPFAST_UPDATE_SIGNING_KEY: the update publisher key, an Ed25519 private
+#   key in PKCS#8 PEM whose public half is assets/update-public-key.hex. The
+#   app only installs updates whose checksums.txt it signed.
+#
+# The Windows files carry no Authenticode signature, so SmartScreen warns on
+# a first manual install. Run it again from the Actions tab to republish a tag.
 on:
   push:
     tags: ["v*"]
@@ -23,9 +32,76 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  windows:
+    name: Windows zip and msi
+    if: github.repository == 'edsuuu/zapfast'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      TARGET: x86_64-pc-windows-msvc
+      ZAPFAST_GIPHY_KEY: ${{ secrets.ZAPFAST_GIPHY_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Check the tag and version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          [ "$TAG" = "v$version" ] || { echo "::error::$TAG does not match version $version in Cargo.toml"; exit 1; }
+      - name: Toolchain
+        shell: bash
+        run: rustup show active-toolchain
+      - run: cargo build --locked --release --target ${{ env.TARGET }}
+      - name: Portable zip
+        shell: bash
+        run: |
+          name="zapfast-$TAG-$TARGET"
+          mkdir -p "dist/$name"
+          cp "target/$TARGET/release/zapfast.exe" "dist/$name/"
+          cp README.md LICENSE THIRD-PARTY-NOTICES.md packaging/zapfast-portable.txt "dist/$name/"
+          cd dist
+          7z a "$name.zip" "$name"
+          rm -rf "$name"
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        with:
+          ruby-version: '4.0'
+      # The same per-user Windows Installer package as upstream (same
+      # UpgradeCode), so it also replaces an installed upstream copy.
+      - name: Windows Installer package
+        shell: pwsh
+        run: |
+          gem install native-packages --version 0.11.0 --no-document
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:Path += ";$env:USERPROFILE\.dotnet\tools"
+          $target = $env:TARGET
+          $payload = "dist\windows-input-$target"
+          New-Item -ItemType Directory -Force $payload | Out-Null
+          Copy-Item "target\$target\release\zapfast.exe", README.md, LICENSE, THIRD-PARTY-NOTICES.md, `
+            packaging\windows\zapfast-installer.txt $payload
+          $version = $env:TAG.TrimStart("v")
+          native-packages build --version $version --target windows-amd64 `
+            --defer-recipes --output "$env:RUNNER_TEMP\windows-packages"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item "$env:RUNNER_TEMP\windows-packages\packages\windows-amd64\msi\*.msi" dist\
+          Remove-Item -Recurse $payload
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            dist/*.zip
+            dist/*.msi
+          if-no-files-found: error
+
   release:
     name: deb, release and apt
     if: github.repository == 'edsuuu/zapfast'
+    needs: windows
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -60,13 +136,34 @@ jobs:
         run: |
           deb=$(packaging/deb/build-deb.sh | tail -1)
           echo "DEB=$deb" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows
+          path: dist
+      - name: Collect the release files
+        run: |
+          cp "$DEB" dist/
+          ls -l dist
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        with:
+          ruby-version: '4.0'
+      # checksums.txt and its Ed25519 signature: the updater refuses a
+      # release without them, or signed by any other key.
+      - name: Sign update manifest
+        uses: crmne/native-packages/.github/actions/sign-release@25a4214d2f203357c84b069f39de7c17c0be6253 # v0.11.0
+        with:
+          directory: dist
+          public-key: assets/update-public-key.hex
+          key-env: ZAPFAST_UPDATE_SIGNING_KEY
+        env:
+          ZAPFAST_UPDATE_SIGNING_KEY: ${{ secrets.ZAPFAST_UPDATE_SIGNING_KEY }}
       - name: GitHub release
         run: |
           version=${TAG#v}
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$DEB" --clobber
+            gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" "$DEB" --verify-tag \
+            gh release create "$TAG" dist/* --verify-tag \
               --title "ZapFast $version" --notes-file "packaging/release-notes/$TAG.md"
           fi
       - name: Publish the apt repository

@@ -22,9 +22,11 @@ pub const CONFIG: UpdateConfig = UpdateConfig {
         executable_names: &[],
         legacy_bundle_names: &["FastsApp.app"],
     },
+    // The fork's own publisher key (packaging/UPDATE_SIGNING.md): fork
+    // builds trust only releases fork-release.yml signed.
     publisher_key: Some(include_str!("../assets/update-public-key.hex")),
-    // The next release key, backed up outside GitHub. Releases stay signed
-    // with the current key until installs trust this one too.
+    // The fork's next release key, backed up outside GitHub. Releases stay
+    // signed with the current key until installs trust this one too.
     additional_publisher_keys: &[include_str!("../assets/update-public-key-next.hex")],
     // This fork publishes its own releases: a copy built from it looks for
     // updates there, not upstream. DEB installs only hear about a release

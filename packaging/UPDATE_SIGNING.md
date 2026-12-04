@@ -30,6 +30,19 @@ updater's publisher-signature check or prove the source is safe. Consumers can
 run `gh attestation verify FILE -R crmne/zapfast`. See
 [GitHub's attestation documentation](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations).
 
+## This fork (edsuuu/zapfast)
+
+The fork signs its own releases with keys of its own: `assets/update-public-key.hex`
+and `assets/update-public-key-next.hex` hold the fork's public keys, not
+upstream's, so a fork build installs only fork releases and an upstream build
+never accepts them. `.github/workflows/fork-release.yml` builds the Windows
+`.zip` and `.msi` beside the `.deb` and signs `checksums.txt` with the
+`ZAPFAST_UPDATE_SIGNING_KEY` repository secret (the PKCS#8 PEM matching
+`update-public-key.hex`). The private keys live outside the checkout; losing
+both means fork installs must be reinstalled by hand to get updates again.
+A Windows copy installed from upstream keeps updating from upstream until the
+fork's `.msi` or `.zip` is installed over it once.
+
 ## Key custody and rotation
 
 Keep a protected backup of the private key outside the checkout, and back it up
