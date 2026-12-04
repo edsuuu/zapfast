@@ -1,0 +1,18 @@
+Origin: ZapFast (edsuuu/zapfast)
+Label: ZapFast
+Suite: stable
+Architectures: amd64
+Date: Fri, 04 Dec 2026 18:29:44 +0000
+Description: ZapFast from the edsuuu/zapfast fork
+MD5Sum:
+ 6398de6f1f6d3ccce82fb9302545f91e 999 Packages
+ fa93e6abe05ba84a4bcc0960fc8a29ed 601 Packages.gz
+SHA1:
+ c90040734ba4a6afa8b0a2c64c8348836eea4b4a 999 Packages
+ 73b666d8a4b340f8bec615599877871fb1de03f1 601 Packages.gz
+SHA256:
+ 8b4ed376b6e1f526c7305f83b2e60574db38b04b23ec66ae8be091504c35e819 999 Packages
+ 2dcce1748858bdd82d30722bea2a3af5d51f3707bcfd8e39934894f4631224dd 601 Packages.gz
+SHA512:
+ 1258687f57b19fa0e7648e2ee3abbc02f695be670854a28712d3af689cb65b83805dc12f771743af39a012d3929b6e1181bc59b7646ce8bbdec48a14579496f2 999 Packages
+ 3a76e446b0220298023a13a5d3aa81571580678a00fd52a80387e3fbc185bf0d3a966e50ee677e233839d3641593ac65cbc4b5dd2e126d3be21497eda01d77b8 601 Packages.gz
