@@ -28,6 +28,11 @@ use super::widgets;
 /// Group-message avatar size.
 const SENDER_AVATAR: f32 = 28.0;
 const BODY_SIZE: f32 = widgets::MESSAGE_TEXT_SIZE;
+/// Room between the end of a text's last line and the time beside it.
+const FOOTER_GAP: f32 = 6.0;
+/// How far below a text's last line WhatsApp sets the time beside it: the
+/// time sits low in the bubble, under the text's baseline, not level with it.
+const FOOTER_DROP: f32 = 5.0;
 /// Extra space above the first message of a run from one side. With the
 /// list's 3 points between rows, runs stand 8 points apart and a run's
 /// bubbles 3, Messages' own spacing on the Mac
@@ -6268,8 +6273,8 @@ fn bubble_margin(palette: &Palette, message: &Message, over_picture: bool) -> Ma
         Margin {
             left: 10,
             right: 10,
-            top: 6,
-            bottom: 6,
+            top: 5,
+            bottom: 4,
         }
     } else {
         // As much room below the text as above it. WhatsApp's point more on
@@ -7029,8 +7034,8 @@ fn natural_text_width(ui: &egui::Ui, view: &View<'_>, message: &Message, cap: f3
     let starred = view.starred.is_some_and(|ids| ids.contains(&message.id));
     let pinned = view.pins.is_some_and(|ids| ids.contains(&message.id));
     let reserve = footer_width(ui, message, starred, pinned);
-    Some(if last + 8.0 + reserve <= cap {
-        widest.max(last + 8.0 + reserve)
+    Some(if last + FOOTER_GAP + reserve <= cap {
+        widest.max(last + FOOTER_GAP + reserve)
     } else {
         widest
     })
@@ -10784,10 +10789,17 @@ fn rich_body(
     // Right-aligned text ends at the block's edge. Like official WhatsApp,
     // only a single line keeps the time beside it; otherwise it gets a row.
     let single = laid.galley.rows.len() == 1 && span.is_none();
-    let inline = reserve.filter(|reserve| last_row + 8.0 + reserve <= width && (!rtl || single));
+    let inline =
+        reserve.filter(|reserve| last_row + FOOTER_GAP + reserve <= width && (!rtl || single));
     let size = laid.galley.size();
+    // WhatsApp lowers the time beside the last line, and the bubble with it.
+    let drop = if palette.bubbles == theme::BubbleStyle::Messages {
+        0.0
+    } else {
+        FOOTER_DROP
+    };
     let mut allocation = match inline {
-        Some(reserve) => vec2(size.x.max(last_row + 8.0 + reserve), size.y),
+        Some(reserve) => vec2(size.x.max(last_row + FOOTER_GAP + reserve), size.y + drop),
         None => size,
     };
     if let Some(span) = span {
@@ -15103,7 +15115,6 @@ END:VCARD"
         let body = ctx
             .data(|data| data.get_temp::<Rect>(bubble_id("1@s.whatsapp.net", &msg.id).with("body")))
             .expect("body rect");
-        let mid_y = body.center().y;
         let laid = {
             let mut result = None;
             let _ = ctx.run_ui(
@@ -15124,6 +15135,8 @@ END:VCARD"
             );
             result.unwrap()
         };
+        // The text's own line: the bubble also holds the lowered time.
+        let mid_y = body.top() + laid.galley.rows[0].rect().center().y;
         let point_for = |target: Option<&str>| {
             (0..=(body.width() as i32))
                 .map(|dx| pos2(body.left() + dx as f32, mid_y))
@@ -15298,7 +15311,7 @@ END:VCARD"
                 },
             );
             let laid = laid.unwrap();
-            let mid_y = body.center().y;
+            let mid_y = body.top() + laid.galley.rows[0].rect().center().y;
             (0..=(body.width() as i32))
                 .map(|dx| pos2(body.left() + dx as f32, mid_y))
                 .find(|&p| link_at_pos(&laid, body.min, p) == Some(target))
