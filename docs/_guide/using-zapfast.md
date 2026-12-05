@@ -102,8 +102,10 @@ status marks, with the full quote wrapping to its width.
 **Development builds** show a compact badge with the three most-used reaction
 emojis and the total count. Hover for a quick list, or click the badge to see
 every person grouped by emoji, each with their emoji at the right when people
-chose different ones. Click **You** in that list to remove your
-reaction; use React to add or change it.
+chose different ones. In a chat you can send to, click an emoji in the
+summary at the top of that list to react with the same emoji (yours is
+ringed, and clicking it takes your reaction back), or click **You** in the
+list to remove your reaction.
 Editing uses the composer, for your own text messages and the captions of
 photos, videos, and documents within 15 minutes of sending (media sent without
 a caption cannot gain one). Press Escape to cancel. If WhatsApp refuses an
