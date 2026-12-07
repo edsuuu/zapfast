@@ -106,7 +106,7 @@ fn sticker_source(content: &Content) -> bool {
 /// A view-once message's own photo, video or audio, when it reached this
 /// device with the keys to download it.
 pub(super) fn view_once_content(message: &wa::Message) -> Option<Content> {
-    let base = message.get_base_message();
+    let base = message.base_message();
     let keyed = |key: &Option<Vec<u8>>, path: &Option<String>, url: &Option<String>| {
         key.as_ref().is_some_and(|key| !key.is_empty())
             && (path.as_ref().is_some_and(|path| !path.is_empty())
@@ -289,7 +289,7 @@ impl Worker {
                 );
                 return;
             };
-            let base = message.get_base_message();
+            let base = message.base_message();
             if let Some(image) = base.image_message.as_option() {
                 Some(Box::new(image.clone()))
             } else if let Some(video) = base
@@ -590,9 +590,9 @@ fn audio_message(
 /// stanza would leave without its media type and the server would drop it.
 /// The sound goes in the sticker itself, where the wrapper keeps it too.
 fn add_sticker_sound(message: &mut wa::Message, audio: wa::message::AudioMessage) {
-    use wa::__buffa::oneof::message::sticker_message::Audio;
+    use wa::message::sticker_message::Audio;
     if let Some(sticker) = message.sticker_message.as_option_mut() {
-        sticker.audio = Some(Audio::from(audio));
+        sticker.audio = Some(Audio::AudioMessage(Box::new(audio)));
     }
 }
 

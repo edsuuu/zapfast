@@ -6,7 +6,6 @@
 //! relinking.
 
 use super::*;
-use whatsapp_rust::waproto::buffa::Enumeration as _;
 
 /// Archive marker: the phone's labels and chat-label associations were replayed.
 pub(super) const LABELS_RECOVERED: &str = "labels_recovered_v1";
@@ -17,12 +16,12 @@ impl Worker {
         let at = update
             .action_timestamp
             .unwrap_or(update.timestamp)
-            .timestamp_millis();
+            .as_millis();
         let phone = crate::archive::PhoneLabel {
             id: &update.label_id,
             name: update.action.name.as_deref(),
             color: update.action.color,
-            list_type: update.action.r#type.map(|t| t.to_i32()),
+            list_type: update.action.r#type.map(|t| t as i32),
             predefined_id: update.action.predefined_id,
             order_index: update.action.order_index,
             is_active: update.action.is_active,
@@ -47,7 +46,7 @@ impl Worker {
         let at = update
             .action_timestamp
             .unwrap_or(update.timestamp)
-            .timestamp_millis();
+            .as_millis();
         let labeled = update.action.labeled.unwrap_or(false);
         match self
             .archive
