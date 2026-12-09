@@ -193,6 +193,12 @@ name or description, in the interface language or in English.
   until one of those requests gets a late reply, or ZapFast reconnects or
   restarts. This does not mark history complete or prevent manual requests.
   A matched background reply resets that chat's timeout count, even if late.
+  A phone that leaves three automatic requests in a row unanswered, whatever
+  the chats, is left alone for thirty minutes, then an hour, up to four hours
+  while it stays silent; reconnecting does not end that pause, and any history
+  answer from the phone does. Automatic requests (these, a poll's votes, a
+  short chat opened with this on) also wait a minute after every connection,
+  so they never go out while the phone is still sending its own history.
   Requests that cannot be sent still back off the whole account. Pages fetched
   this way go into the archive without moving the view. A chat the phone says
   has nothing older is not asked again. When off, ZapFast asks the phone only

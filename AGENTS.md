@@ -685,6 +685,17 @@ protocol. These notes are for coding agents and new contributors.
   chat until it answers or the link reconnects. A chunk saying nothing more
   remains on the phone sets `chats.history_start`, and that chat is not
   asked again.
+  Every automatic request (the background fetch, a visible poll's votes, a
+  short chat with Fetch older history on) goes through
+  `worker/auto_gate.rs` as well. It holds them for a minute after each
+  connection, and after three in a row the phone left unanswered for a pause
+  that doubles from thirty minutes to four hours; only a history answer from
+  the phone ends it, never a reconnect. An iPhone in the background drops
+  such requests and tells its owner the sync with this device "was
+  interrupted", and each reconnect used to start the count again, so that
+  notification came every few minutes. The reader's own requests skip the gate
+  and never count against the phone. `request_history` logs each request
+  (kind only) so a report can be lined up with the notifications.
   `ReloadHistory` requests before a selected archived message to repair gaps
   inside existing history, even after reaching the chat's start. History keeps
   edited snapshots under the protocol target id, even when the outer envelope

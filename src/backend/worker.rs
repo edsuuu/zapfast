@@ -40,6 +40,7 @@ use whatsapp_rust::{MediaRetryResult, MediaReuploadRequest};
 
 mod archive_chats;
 pub(crate) mod attachment_compression;
+mod auto_gate;
 mod blocking;
 mod bot_names;
 mod bot_replies;
@@ -1165,6 +1166,7 @@ pub async fn run(
         favorite_chats: Default::default(),
         poll_decrypting: 0,
         poll_history: Default::default(),
+        auto_gate: Default::default(),
         poll_sending: HashSet::new(),
         prefetch: prefetch::State::default(),
         chat_export: chat_export::State::default(),
@@ -1647,6 +1649,9 @@ struct Worker {
     favorite_chats: favorite_chats::FavoriteChats,
     poll_decrypting: usize,
     poll_history: poll_history::Requests,
+    /// When automatic phone-history requests may go out: not just after the
+    /// link connects, and not while the phone leaves them unanswered.
+    auto_gate: auto_gate::Gate,
     poll_sending: HashSet<(ChatId, String)>,
     interactive_sending: HashMap<(ChatId, String), String>,
     notification_sending: HashSet<String>,
@@ -2687,6 +2692,8 @@ impl Worker {
             if matches!(status, LinkStatus::Connected) {
                 // The phone may have history for us again.
                 self.prefetch.on_connected();
+                // Automatic requests wait for the phone's own chunks to land.
+                self.auto_gate.connected(Instant::now());
             }
             // Dropping the link ends what was in flight. An idle list has
             // nothing new to tell the window.
@@ -2777,6 +2784,26 @@ impl Worker {
         };
         self.phone_upload
             .is_some_and(|last| last.elapsed() < patience)
+    }
+
+    /// Whether automatic phone-history requests wait: the phone is still
+    /// uploading its history, the link has just connected, or the phone has
+    /// left the last few automatic requests unanswered ([`auto_gate`]). A
+    /// request the reader made never waits.
+    fn automatic_requests_held(&self) -> bool {
+        self.phone_uploading() || self.auto_gate.holds(Instant::now())
+    }
+
+    /// Counts an automatic request the phone never answered, and logs when
+    /// that starts a pause.
+    fn automatic_request_unanswered(&mut self) {
+        if let Some(pause) = self.auto_gate.unanswered(Instant::now()) {
+            log::info!(
+                "history: {} automatic requests in a row went unanswered; none for {} min",
+                self.auto_gate.silent(),
+                pause.as_secs() / 60
+            );
+        }
     }
 
     fn set_syncing(&mut self, syncing: bool) {
@@ -5103,6 +5130,7 @@ impl Worker {
         self.interactive_sending.clear();
         self.notification_sending.clear();
         self.poll_history = Default::default();
+        self.auto_gate = Default::default();
         self.prefetch.reset_session();
         self.late_older.clear();
         self.older_ids_match = false;
@@ -7311,8 +7339,10 @@ impl Worker {
     /// is the id of the request the phone says it is answering.
     fn answer_older(&mut self, filed: Vec<(ChatId, usize, Option<bool>)>, session: Option<&str>) {
         // Any answer, even one with nothing older, shows the phone is online:
-        // the warning that it may not be no longer holds for any chat.
+        // the warning that it may not be no longer holds for any chat, and
+        // the automatic requests it had stopped answering may resume.
         self.retract_phone_silence();
+        self.auto_gate.answered();
         for (chat, count, more_on_phone) in filed {
             let more = count > 0 && more_on_phone != Some(false);
             if count > 0 {
@@ -7454,6 +7484,9 @@ impl Worker {
             };
             let (explicit, background) = (request.explicit, request.background);
             self.remember_late(chat.clone(), request);
+            if background || !explicit {
+                self.automatic_request_unanswered();
+            }
             if background {
                 // Only this chat backs off; the others keep the normal
                 // background pace. Nothing is shown for the failed request.
@@ -7498,11 +7531,12 @@ impl Worker {
             }
             return false;
         }
-        if !explicit && self.phone_uploading() {
+        if !explicit && self.automatic_requests_held() {
             self.history_watch.held += 1;
             // The phone is still sending its first history, which is likely
-            // to bring this chat's messages anyway. Only a request the reader
-            // made goes out now.
+            // to bring this chat's messages anyway, or the link has only just
+            // connected, or the phone has stopped answering. Only a request
+            // the reader made goes out now.
             if !background {
                 self.emit(Event::OlderFetched {
                     chat,
@@ -7587,6 +7621,11 @@ impl Worker {
             }
             return false;
         };
+        // Each request wakes the phone, and an iPhone may say so: the log has
+        // to show when they went out. Never the chat or the message.
+        log::info!(
+            "older history: asking the phone (explicit={explicit}, background={background})"
+        );
         self.older_serial += 1;
         let serial = self.older_serial;
         self.pending_older.insert(
@@ -7686,7 +7725,7 @@ impl Worker {
     /// reader scrolling up does not run into the phone's rate limit. The
     /// chats to ask come from the queue `prefetch::State` keeps in memory.
     fn pump_prefetch(&mut self) {
-        if !self.status.is_connected() || !self.prefetch.on || self.phone_uploading() {
+        if !self.status.is_connected() || !self.prefetch.on || self.automatic_requests_held() {
             return;
         }
         if self.prefetch.needs_chats() {
@@ -22434,6 +22473,7 @@ mod receipt_tests {
             favorite_chats: Default::default(),
             poll_decrypting: 0,
             poll_history: Default::default(),
+            auto_gate: Default::default(),
             poll_sending: HashSet::new(),
             prefetch: prefetch::State::default(),
             chat_export: chat_export::State::default(),
@@ -30011,6 +30051,86 @@ mod older_history_tests {
             !worker.phone_uploading(),
             "a stalled upload stops holding requests"
         );
+    }
+
+    /// A link that has only just connected has not heard the phone's own
+    /// chunks yet, so automatic requests wait. The reader's do not.
+    #[test]
+    fn automatic_history_requests_wait_after_connecting() {
+        let (mut worker, events, _, _) = receipt_tests::worker();
+        prefetching(&mut worker);
+        worker.set_status(LinkStatus::Connecting);
+        worker.set_status(LinkStatus::Connected);
+        drain(&events);
+        assert!(worker.automatic_requests_held());
+        assert!(!worker.fetch_older(CHAT.to_owned(), false, true));
+        assert_eq!(worker.history_watch.held, 1, "the automatic request waited");
+        assert!(!worker.fetch_older(CHAT.to_owned(), true, false));
+        assert_eq!(
+            worker.history_watch.held, 1,
+            "the reader's request did not wait"
+        );
+        worker.auto_gate = Default::default();
+        assert!(!worker.automatic_requests_held());
+    }
+
+    /// A phone that leaves automatic requests unanswered stops being asked:
+    /// an iPhone in the background drops them and says the sync was
+    /// interrupted, and a reconnect must not start the count over. Any answer
+    /// from the phone, however late, lets them resume.
+    #[test]
+    fn a_silent_phone_stops_automatic_history_requests() {
+        let (mut worker, _events, _, _) = receipt_tests::worker();
+        prefetching(&mut worker);
+        for serial in 1..=u64::from(auto_gate::SILENCE_LIMIT) {
+            assert!(
+                !worker.automatic_requests_held(),
+                "request {serial} may still go out"
+            );
+            asked(&mut worker, false, true, serial, Some("bg"));
+            worker.pending_older.get_mut(CHAT).unwrap().asked =
+                Instant::now().checked_sub(PHONE_PATIENCE * 2).unwrap();
+            worker.expire_older_requests();
+        }
+        assert!(worker.automatic_requests_held(), "the pause began");
+        assert!(!worker.fetch_older(CHAT.to_owned(), false, true));
+        assert!(worker.pending_older.is_empty(), "nothing went to the phone");
+
+        // Reconnecting does not forgive it, and the reader still can ask.
+        worker.set_status(LinkStatus::Connecting);
+        worker.set_status(LinkStatus::Connected);
+        assert_eq!(worker.auto_gate.silent(), auto_gate::SILENCE_LIMIT);
+        let settled = Instant::now() + auto_gate::CONNECT_SETTLE;
+        assert!(
+            worker.auto_gate.holds(settled),
+            "the pause outlasts the settling"
+        );
+
+        // A late answer to one of the old requests is the phone listening.
+        let filed = worker.apply_history(chat_removal_tests::history(CHAT, &[50]), false);
+        worker.answer_older(filed, Some("late"));
+        assert_eq!(worker.auto_gate.silent(), 0);
+        assert!(!worker.auto_gate.holds(settled));
+    }
+
+    /// The same count covers a short chat's automatic request that the
+    /// reader did not make, but never a request the reader made: a reader
+    /// waiting on a slow phone says nothing about its patience for the rest.
+    #[test]
+    fn only_automatic_requests_count_against_the_phone() {
+        let (mut worker, _events, _, _) = receipt_tests::worker();
+        for serial in 1..=5 {
+            asked(&mut worker, true, false, serial, Some("reader"));
+            worker.pending_older.get_mut(CHAT).unwrap().asked =
+                Instant::now().checked_sub(PHONE_PATIENCE * 2).unwrap();
+            worker.expire_older_requests();
+        }
+        assert_eq!(worker.auto_gate.silent(), 0);
+        asked(&mut worker, false, false, 6, Some("short chat"));
+        worker.pending_older.get_mut(CHAT).unwrap().asked =
+            Instant::now().checked_sub(PHONE_PATIENCE * 2).unwrap();
+        worker.expire_older_requests();
+        assert_eq!(worker.auto_gate.silent(), 1);
     }
 
     /// A reader who scrolls up while a background request for the chat is

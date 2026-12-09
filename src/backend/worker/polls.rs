@@ -165,9 +165,13 @@ impl Worker {
         let now = Instant::now();
         if let Some((chat, id)) = self.poll_history.expire(now) {
             log::info!("poll recovery: phone history timed out; retry scheduled");
+            self.automatic_request_unanswered();
             self.emit_message(&chat, &id);
         }
-        if !self.status.is_connected() || !self.pending_older.is_empty() || self.phone_uploading() {
+        if !self.status.is_connected()
+            || !self.pending_older.is_empty()
+            || self.automatic_requests_held()
+        {
             return;
         }
         let Some(client) = self.client.clone() else {
@@ -909,6 +913,25 @@ mod tests {
                 "{source}"
             );
         }
+    }
+
+    /// A poll's request the phone never answers counts toward the pause that
+    /// stops automatic requests: recovery used to retry every fifteen minutes
+    /// for ever, and an iPhone said the sync was interrupted each time.
+    #[test]
+    fn an_unanswered_poll_request_counts_against_the_phone() {
+        let (mut worker, _events, _commands, _wa) = super::super::receipt_tests::worker();
+        let chat = "123@g.us";
+        let past = Instant::now().checked_sub(Duration::from_secs(60)).unwrap();
+        worker.poll_history.request(chat, "poll", past);
+        assert!(worker.poll_history.next(past).is_some());
+        worker.pump_poll_history();
+        assert_eq!(worker.auto_gate.silent(), 1);
+        assert_eq!(
+            worker.poll_history.state(chat, "poll"),
+            (true, true, true),
+            "queued again, waiting after a failed attempt"
+        );
     }
 
     #[test]
