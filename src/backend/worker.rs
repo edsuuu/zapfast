@@ -6547,11 +6547,13 @@ impl Worker {
             .flatten()
             .unwrap_or(message);
         self.polish(&mut stored);
-        // Notify only for live incoming messages, not history replay.
-        // A stand-in says nothing worth a notification: the real message
-        // gets one when it arrives.
-        let incoming =
-            (unread && !self.syncing && !stored.content.is_waiting()).then(|| stored.clone());
+        // Every live incoming message reaches the interface, read or not, so
+        // its sender's typing state ends; only an unread one outside the
+        // history's quiet window notifies. A message delayed in that window
+        // still ends the dots. A stand-in says nothing worth a notification:
+        // the real message gets one when it arrives.
+        let notify = unread && !self.syncing && !stored.content.is_waiting();
+        let incoming = (arrived && !stored.from_me).then(|| stored.clone());
         self.emit(Event::Messages {
             chat: chat.clone(),
             messages: vec![stored],
@@ -6569,6 +6571,7 @@ impl Worker {
             self.emit(Event::Incoming {
                 chat,
                 message: Box::new(message),
+                notify,
             });
         }
     }
@@ -26300,12 +26303,48 @@ mod receipt_tests {
         );
     }
 
+    /// A message the phone already read still reaches the interface, without
+    /// notifying, so its sender's typing state ends.
+    #[test]
+    fn a_read_message_still_ends_its_senders_typing_state() {
+        let (mut worker, events, _inbox, _wa) = worker();
+        worker.store_message(own_message("reply", 200), None, None);
+        while events.try_recv().is_ok() {}
+        worker.store_message(incoming("late", 150), None, None);
+        let notifies: Vec<bool> = events
+            .try_iter()
+            .filter_map(|event| match event {
+                Event::Incoming { notify, .. } => Some(notify),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(notifies, vec![false], "read on the phone: no notification");
+    }
+
+    /// A live message during history sync is still an arrival: it ends the
+    /// sender's typing state, while the quiet window keeps it from notifying.
+    #[test]
+    fn a_message_during_history_sync_still_ends_its_senders_typing_state() {
+        let (mut worker, events, _inbox, _wa) = worker();
+        worker.set_syncing(true);
+        while events.try_recv().is_ok() {}
+        worker.store_message(incoming("live", 300), None, None);
+        let notifies: Vec<bool> = events
+            .try_iter()
+            .filter_map(|event| match event {
+                Event::Incoming { notify, .. } => Some(notify),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(notifies, vec![false], "the history window stays quiet");
+    }
+
     #[test]
     fn a_message_that_was_waiting_is_announced_when_it_arrives() {
         let (mut worker, events, _inbox, _wa) = worker();
         let announced = |events: &std::sync::mpsc::Receiver<Event>| {
             std::iter::from_fn(|| events.try_recv().ok())
-                .filter(|event| matches!(event, Event::Incoming { .. }))
+                .filter(|event| matches!(event, Event::Incoming { notify: true, .. }))
                 .count()
         };
         worker.store_message(
@@ -26318,7 +26357,7 @@ mod receipt_tests {
             None,
             None,
         );
-        assert_eq!(announced(&events), 0, "the stand-in is not announced");
+        assert_eq!(announced(&events), 0, "the stand-in does not notify");
         assert_eq!(unread(&worker), 1);
         worker.store_message(incoming("photo", 500), None, None);
         assert_eq!(announced(&events), 1, "the real message is");
@@ -26353,7 +26392,8 @@ mod receipt_tests {
         assert!(
             !events
                 .try_iter()
-                .any(|event| matches!(event, Event::Incoming { .. }))
+                .any(|event| matches!(event, Event::Incoming { notify: true, .. })),
+            "a late message does not notify"
         );
     }
 
