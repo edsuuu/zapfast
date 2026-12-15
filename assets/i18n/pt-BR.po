@@ -4796,3 +4796,15 @@ msgstr "{name} está digitando…"
 
 msgid "Group"
 msgstr "Grupo"
+
+msgid "admins"
+msgstr "administradores"
+
+msgid "can send messages"
+msgstr "podem enviar mensagens"
+
+msgid "React with {emoji}"
+msgstr "Reagir com {emoji}"
+
+msgid "The update server answered with an error page. Try again later."
+msgstr "O servidor de atualização respondeu com uma página de erro. Tente novamente mais tarde."
